@@ -13,7 +13,7 @@ The developer is deciding whether a change is right and can be committed. The vi
 - A committed stage folds to one line. Changes left out of it follow as an open stage. The highlight moves to the next open stage.
 - A column on the left lists the files in the order the plan reaches them, so the developer sees at a glance what the change touches.
   - Names have no folders, except where two files share a name. A new file's name is in the theme's git colour for untracked files; a deleted file's is in the colour for deleted files and struck through. An edited file's name keeps the text colour, and a committed file's name is grey whatever its kind. The tooltip gives the full path and says when the file is new or deleted.
-  - A ring marks a file to do, a filled dot one in the stage being read, and a tick one whose changes are all committed. A file with several changes adds a dot per change, or a count above six.
+  - A ring marks a file to do, a filled dot one in the stage being read, in the colour the stage's left border would have for that file's changes alone, and a tick one whose changes are all committed. A file with several changes adds a dot per change, or a count above six.
   - Clicking a file goes to its next open change, or to its commit when it is done.
   - A review of one file lists its commits under the file name. A review of one file and one commit has no column, and neither does a panel under 44rem wide.
 - When every stage is committed, the view says **Nothing left to review.**

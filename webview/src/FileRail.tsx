@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { ReviewStage } from "../../src/contract";
+import { changeKind, type ChangeKind } from "./change-kind";
 import { fileProgress, shortHeader } from "./files";
 
 const MAX_PIPS = 6;
@@ -24,6 +25,7 @@ export function FileRail({ stages, reading, onGo }: Props) {
   }, [reading]);
 
   const files = fileProgress(stages);
+  const readingHunks = stages.find((s) => s.id === reading)?.hunks ?? [];
   const only = files.length === 1 ? files[0]! : undefined;
   if (files.length === 0 || (only && stages.length === 1)) return null;
 
@@ -37,6 +39,7 @@ export function FileRail({ stages, reading, onGo }: Props) {
                 key={s.id}
                 state={s.committed ? "done" : s.id === reading ? "now" : "todo"}
                 current={s.id === reading}
+                kind={changeKind(s.hunks)}
                 onClick={() => onGo(s.id, s.hunks[0]!.id)}
               >
                 <span className="rail-name">{shortHeader(s.committed ? s.commitMessage : s.header)}</span>
@@ -52,6 +55,7 @@ export function FileRail({ stages, reading, onGo }: Props) {
                   title={f.path + KIND_NOTE[f.kind]}
                   state={done ? "done" : current ? "now" : "todo"}
                   current={current}
+                  kind={changeKind(readingHunks.filter((h) => h.file === f.path))}
                   onClick={() => onGo(f.target.stageId, f.target.hunkId)}
                 >
                   <Name className={`rail-name mono rail-${f.kind}`}>{f.label}</Name>
@@ -67,15 +71,17 @@ export function FileRail({ stages, reading, onGo }: Props) {
 interface RowProps {
   state: "done" | "now" | "todo";
   current: boolean;
+  /** What the marked changes do, for the colour of the mark. */
+  kind: ChangeKind;
   title?: string;
   onClick(): void;
   children: ReactNode;
 }
 
-function Row({ state, current, title, onClick, children }: RowProps) {
+function Row({ state, current, kind, title, onClick, children }: RowProps) {
   return (
     <li>
-      <button type="button" className={`rail-row rail-${state}`} aria-current={current} title={title} onClick={onClick}>
+      <button type="button" className={`rail-row rail-${state} kind-${kind}`} aria-current={current} title={title} onClick={onClick}>
         <span className="rail-mark" aria-hidden="true">{state === "done" ? "✓" : ""}</span>
         {children}
         {state === "done" && <span className="sr-only">, committed</span>}

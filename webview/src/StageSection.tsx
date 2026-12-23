@@ -55,7 +55,7 @@ export function StageSection({
   return (
     <section
       id={stageElementId(stage.id)}
-      className={["stage", `stage-${changeKind(stage.hunks)}`, focus && `stage-${focus}`].filter(Boolean).join(" ")}
+      className={["stage", `kind-${changeKind(stage.hunks)}`, focus && `stage-${focus}`].filter(Boolean).join(" ")}
       aria-label={label}
       aria-current={focus === "reading" ? "step" : undefined}
       onPointerDown={onRead}

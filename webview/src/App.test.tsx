@@ -192,15 +192,15 @@ describe("reading", () => {
 
   it("dims nothing while the page fits", () => {
     review();
-    for (const s of stages()) expect(s.className).toBe("stage stage-mixed");
+    for (const s of stages()) expect(s.className).toBe("stage kind-mixed");
   });
 
   it("highlights the stage scrolled to and dims the others", () => {
     review();
     layOut(0);
-    expect(stages().map((s) => s.className)).toEqual(["stage stage-mixed stage-reading", "stage stage-mixed stage-dimmed"]);
+    expect(stages().map((s) => s.className)).toEqual(["stage kind-mixed stage-reading", "stage kind-mixed stage-dimmed"]);
     layOut(1500);
-    expect(stages().map((s) => s.className)).toEqual(["stage stage-mixed stage-dimmed", "stage stage-mixed stage-reading"]);
+    expect(stages().map((s) => s.className)).toEqual(["stage kind-mixed stage-dimmed", "stage kind-mixed stage-reading"]);
     expect(stages()[1]!.getAttribute("aria-current")).toBe("step");
   });
 
@@ -252,6 +252,18 @@ describe("file rail", () => {
     expect(rows().map((r) => r.title)).toEqual(["src/file1.ts (new file)", "src/file2.ts (file deleted)", "src/file3.ts"]);
     expect(within(rail()).getByText("file1.ts").className).toContain("rail-new");
     expect(within(rail()).getByText("file2.ts").tagName).toBe("DEL");
+  });
+
+  it("colours the mark of each file being read by its own changes", async () => {
+    const s = state();
+    s.stages[0]!.hunks[0]!.status = "untracked";
+    s.stages[0]!.hunks[1]!.status = "deleted";
+    review(s);
+    vi.stubGlobal("scrollTo", vi.fn());
+    await userEvent.click(rows()[0]!);
+    expect(screen.getAllByRole("region")[0]!.className).toContain("kind-mixed");
+    expect(rows()[0]!.className).toContain("rail-now kind-added");
+    expect(rows()[1]!.className).toContain("rail-now kind-removed");
   });
 
   it("scrolls to the file and marks its stage as read", async () => {
