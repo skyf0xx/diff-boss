@@ -330,6 +330,18 @@ describe("commit", () => {
     expect(read("a.txt")).toBe(twoEdits);
   });
 
+  it("reports whether the index holds changes, ignoring intent-to-add", async () => {
+    write("a.txt", "one\n");
+    commitAll();
+    const port = new GitCliPort(dir);
+    expect(await port.hasStaged()).toBe(false);
+    write("b.txt", "two\n");
+    sh("add", "-N", "b.txt");
+    expect(await port.hasStaged()).toBe(false);
+    sh("add", "b.txt");
+    expect(await port.hasStaged()).toBe(true);
+  });
+
   it("throws GitCommandError when nothing is staged", async () => {
     write("a.txt", base);
     commitAll();

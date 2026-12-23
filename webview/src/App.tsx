@@ -21,6 +21,8 @@ export function App({ api }: { api: VsCodeApi }) {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [stale, setStale] = useState(false);
   const [discard, setDiscard] = useState<PendingDiscard | undefined>();
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [committing, setCommitting] = useState<string | undefined>();
 
   const post = useCallback((m: WebviewToHost) => api.postMessage(m), [api]);
 
@@ -29,6 +31,7 @@ export function App({ api }: { api: VsCodeApi }) {
       const parsed = HostToWebviewSchema.safeParse(event.data);
       if (!parsed.success) return;
       const msg = parsed.data;
+      setCommitting(undefined);
       switch (msg.type) {
         case "stale":
           setStale(true);
@@ -45,6 +48,7 @@ export function App({ api }: { api: VsCodeApi }) {
           break;
         case "loading":
           setView({ kind: "loading" });
+          setExcluded(new Set());
           break;
       }
       setStale(false);
@@ -55,13 +59,18 @@ export function App({ api }: { api: VsCodeApi }) {
     return () => window.removeEventListener("message", onMessage);
   }, [api]);
 
-  const { reading, read, reveal } = useReadingStage(view.kind === "review" ? view.state.stages.length : 0);
+  const stages = view.kind === "review" ? view.state.stages : [];
+  const open = stages.filter((s) => !s.committed);
+  const { reading, read } = useReadingStage(open.map((s) => s.id));
 
   const rerun = () => post({ type: "rerun" });
-  const stagedStages =
-    view.kind === "review"
-      ? view.state.stages.flatMap((s, i) => (!s.committed && s.hunks.some((h) => h.staged) ? [i] : []))
-      : [];
+  const include = (hunkId: string, included: boolean) =>
+    setExcluded((before) => {
+      const next = new Set(before);
+      if (included) next.delete(hunkId);
+      else next.add(hunkId);
+      return next;
+    });
 
   return (
     <main className="app">
@@ -90,30 +99,32 @@ export function App({ api }: { api: VsCodeApi }) {
           </button>
         </section>
       )}
-      {view.kind === "review" &&
-        view.state.stages.map((stage, i) => (
-          <StageSection
-            key={`${i}:${stage.header}:${stage.commitMessage}`}
-            stage={stage}
-            index={i}
-            focus={reading === undefined ? undefined : reading === i ? "reading" : "dimmed"}
-            onRead={() => read(i)}
-            onReveal={reveal}
-            disabled={stale}
-            blockedBy={stagedStages.find((other) => other !== i)}
-            pendingDiscard={discard}
-            onStage={(hunkId) => post({ type: "stageHunk", hunkId })}
-            onUnstage={(hunkId) => post({ type: "unstageHunk", hunkId })}
-            onRequestDiscard={(hunkId) => post({ type: "requestDiscard", hunkId })}
-            onConfirmDiscard={(hunkId) => {
-              setDiscard(undefined);
-              post({ type: "confirmDiscard", hunkId });
-            }}
-            onCancelDiscard={() => setDiscard(undefined)}
-            onOpenFile={(hunkId) => post({ type: "openFile", hunkId })}
-            onCommit={(stageIndex, message) => post({ type: "commit", stageIndex, message })}
-          />
-        ))}
+      {stages.map((stage, i) => (
+        <StageSection
+          key={stage.id}
+          stage={stage}
+          position={i + 1}
+          focus={reading === undefined ? undefined : reading === stage.id ? "reading" : "dimmed"}
+          disabled={stale}
+          committing={committing === stage.id}
+          excluded={excluded}
+          pendingDiscard={discard}
+          onRead={() => read(stage.id)}
+          onInclude={include}
+          onRequestDiscard={(hunkId) => post({ type: "requestDiscard", hunkId })}
+          onConfirmDiscard={(hunkId) => {
+            setDiscard(undefined);
+            post({ type: "confirmDiscard", hunkId });
+          }}
+          onCancelDiscard={() => setDiscard(undefined)}
+          onOpenFile={(hunkId) => post({ type: "openFile", hunkId })}
+          onCommit={(message, hunkIds) => {
+            setCommitting(stage.id);
+            post({ type: "commit", stageId: stage.id, message, hunkIds });
+          }}
+        />
+      ))}
+      {view.kind === "review" && open.length === 0 && <p role="status">Nothing left to review.</p>}
     </main>
   );
 }

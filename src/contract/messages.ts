@@ -10,13 +10,13 @@ export const ReviewHunkSchema = z.object({
   status: HunkStatusSchema,
   patch: z.string(),
   summary: z.string(),
-  staged: z.boolean(),
   /** Set when the summary's reading grade is above the limit; the summary is still shown. */
   readabilityGrade: z.number().optional(),
 });
 export type ReviewHunk = z.infer<typeof ReviewHunkSchema>;
 
 export const ReviewStageSchema = z.object({
+  id: z.string().min(1),
   /** Rendered `type(scope): description`. */
   header: z.string(),
   hunks: z.array(ReviewHunkSchema),
@@ -43,15 +43,15 @@ export type HostToWebview = z.infer<typeof HostToWebviewSchema>;
 
 export const WebviewToHostSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready") }),
-  z.object({ type: z.literal("stageHunk"), hunkId: z.string() }),
-  z.object({ type: z.literal("unstageHunk"), hunkId: z.string() }),
   z.object({ type: z.literal("requestDiscard"), hunkId: z.string() }),
   z.object({ type: z.literal("confirmDiscard"), hunkId: z.string() }),
   z.object({ type: z.literal("openFile"), hunkId: z.string() }),
   z.object({
     type: z.literal("commit"),
-    stageIndex: z.number().int().min(0),
+    stageId: z.string(),
     message: z.string(),
+    /** The stage's hunks to commit; the rest stay in the working tree. */
+    hunkIds: z.array(z.string()).min(1),
   }),
   /** Collects the hunks again and rereads the plan. */
   z.object({ type: z.literal("rerun") }),

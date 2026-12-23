@@ -17,7 +17,7 @@ export function buildReviewState(
   const grades = new Map(warnings.map((w) => [w.hunkId, w.grade]));
   let counter = 0;
   return {
-    stages: stages.map((stage) => {
+    stages: stages.map((stage, i) => {
       const reviewHunks: ReviewHunk[] = stage.hunks.map((ph) => {
         const hunk = byId.get(ph.id);
         if (!hunk) throw new ReviewStateError(`hunk ${ph.id} is not in the input hunks`);
@@ -28,11 +28,10 @@ export function buildReviewState(
           status: hunk.status,
           patch: hunk.patch,
           summary: ph.summary,
-          staged: false,
           ...(grades.has(ph.id) ? { readabilityGrade: grades.get(ph.id) } : {}),
         };
       });
-      return { header: stage.header, hunks: reviewHunks, commitMessage: stage.header, committed: false };
+      return { id: `s${i + 1}`, header: stage.header, hunks: reviewHunks, commitMessage: stage.header, committed: false };
     }),
   };
 }

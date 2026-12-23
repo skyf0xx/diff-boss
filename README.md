@@ -1,6 +1,6 @@
 # diff-boss
 
-diff-boss is a VS Code extension for reviewing unstaged Git changes that an AI agent wrote. The agent session that made the changes plans them as conventional-commit stages, with a plain sentence for each change. diff-boss checks the plan and shows a review view where you stage, discard and commit each stage.
+diff-boss is a VS Code extension for reviewing unstaged Git changes that an AI agent wrote. The agent session that made the changes plans them as conventional-commit stages, with a plain sentence for each change. diff-boss checks the plan and shows a review view where you commit each stage in one click, leaving out or discarding any change.
 
 It is not published to the Marketplace. Install it from a `.vsix` you build yourself.
 
@@ -44,10 +44,11 @@ The plan:
 
 ## The review view
 
-- Each stage shows its header, with its hunks below. Each card shows the file, its summary and the patch; names in backticks show as code. A new or deleted file says so above its patch. A summary above reading grade 8 shows a **Hard to read** marker.
-- **Stage** and **Unstage** add or remove exactly that hunk from the index. **Discard** removes it from the working tree after you confirm. **Open file** opens the file at the hunk; a deleted file has no such button.
-- Each stage's commit message starts as its header and can be edited. **Commit** commits what is staged, and is enabled once a hunk of the stage is staged. It is blocked while another stage has staged hunks, with a link to them. Stages can be committed in any order.
-- The stage you are reading is highlighted as you scroll, and the others are dimmed. Clicking a stage highlights it too.
+- Each stage starts with its commit message, which you can edit. Below it, each change shows its summary, then the code. The file name and line sit above the code; names in backticks show as code. A new or deleted file says so. A summary above reading grade 8 shows a **Hard to read** marker.
+- Every change starts ticked. **Commit** stages and commits the ticked ones. Unticked changes stay in your working tree, and in the review as their own stage. Stages can be committed in any order, and a committed stage folds to one line.
+- **Commit** is refused while something else is already staged, so nothing joins the commit by surprise. If the commit fails, for example on a hook, the changes are unstaged again.
+- **Discard** removes a change from the working tree after you confirm. **Open file** opens the file at the change; a deleted file has no such button.
+- The stage you are reading is highlighted as you scroll, and the others are dimmed with their buttons hidden. Clicking a stage highlights it too.
 - If a file changes after the plan was made, actions are refused and the view shows **Files changed since this plan was made** with **Rerun review**, which rereads the plan.
 
 Only unstaged changes are reviewed.

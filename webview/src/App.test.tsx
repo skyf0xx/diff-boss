@@ -23,7 +23,6 @@ function hunk(n: number, over: Record<string, unknown> = {}) {
     status: "modified" as const,
     patch: PATCH,
     summary: `Summary ${n}.`,
-    staged: false,
     ...over,
   };
 }
@@ -32,12 +31,14 @@ function state(over: Partial<ReviewState> = {}): ReviewState {
   return {
     stages: [
       {
+        id: "s1",
         header: "feat(balance): validate token ids",
         commitMessage: "feat(balance): validate token ids",
         committed: false,
-        hunks: [hunk(1), hunk(2, { staged: true })],
+        hunks: [hunk(1), hunk(2)],
       },
       {
+        id: "s2",
         header: "fix(ui): align labels",
         commitMessage: "fix(ui): align labels",
         committed: false,
@@ -64,7 +65,7 @@ function card(n: number, file = `src/file${n}.ts`) {
 }
 
 function commitButton(stage: number) {
-  return within(screen.getAllByRole("region")[stage]!).getByRole("button", { name: "Commit" });
+  return within(screen.getAllByRole("region")[stage]!).getByRole("button", { name: /^Commit/ });
 }
 
 beforeEach(() => {
@@ -135,46 +136,39 @@ describe("states", () => {
 });
 
 describe("review state", () => {
-  it("renders stages, cards, labels and commit controls", () => {
+  it("renders stages with one editable message, ticked changes and the code", () => {
     review();
-    expect(screen.getByText("feat(balance): validate token ids")).toBeTruthy();
-    expect(screen.getByText("fix(ui): align labels")).toBeTruthy();
+    const fields = screen.getAllByLabelText("Commit message") as HTMLInputElement[];
+    expect(fields.map((f) => f.value)).toEqual(["feat(balance): validate token ids", "fix(ui): align labels"]);
+    expect(screen.queryByText("feat(balance): validate token ids")).toBeNull();
     const c1 = card(1);
-    expect(within(c1).getByText("Summary 1.")).toBeTruthy();
+    expect((within(c1).getByRole("checkbox", { name: "Summary 1." }) as HTMLInputElement).checked).toBe(true);
+    expect(within(c1).getByText("src/file1.ts")).toBeTruthy();
     expect(within(c1).getByText("Line 1")).toBeTruthy();
     expect(within(c1).queryByText(/diff --git/)).toBeNull();
     expect(within(c1).queryByText(/^[+-]/)).toBeNull();
     expect(within(c1).getByText("new").closest(".diff-line")?.className).toContain("diff-added");
     expect(within(c1).getByText("old").closest(".diff-line")?.className).toContain("diff-removed");
     expect(within(c1).getByText("keep", { exact: false }).closest(".diff-line")?.className).toContain("diff-context");
-    expect(within(c1).getByRole("button", { name: "Stage" })).toBeTruthy();
     expect(within(c1).getByRole("button", { name: "Discard" })).toBeTruthy();
     expect(within(c1).getByRole("button", { name: "Open file ↗" })).toBeTruthy();
-    expect(within(card(2)).getByText("Summary 2.")).toBeTruthy();
-    expect(card(3).querySelector(".card-summary")).toBeNull();
-    expect(commitButton(0)).toBeTruthy();
-    expect(commitButton(1)).toBeTruthy();
-    const fields = screen.getAllByLabelText("Commit message") as HTMLInputElement[];
-    expect(fields[0].value).toBe("feat(balance): validate token ids");
+    expect(within(card(3)).getByRole("checkbox", { name: "Include this change" })).toBeTruthy();
+    expect(commitButton(0).textContent).toBe("Commit 2 changes");
+    expect(commitButton(1).textContent).toBe("Commit");
   });
 
-  it("shows staged cards with Staged and Unstage", () => {
-    review();
-    const c2 = card(2);
-    expect(within(c2).getByText("✓ Staged")).toBeTruthy();
-    expect(within(c2).getByRole("button", { name: "Unstage" })).toBeTruthy();
-    expect(within(c2).queryByRole("button", { name: "Stage" })).toBeNull();
-  });
-
-  it("marks committed stages done", () => {
+  it("folds a committed stage to one line", () => {
     const s = state();
-    s.stages[0].committed = true;
+    s.stages[0]!.committed = true;
+    s.stages[0]!.commitMessage = "feat: edited";
     review(s);
-    const stages = screen.getAllByRole("region");
-    expect(stages[0].className).toContain("stage-done");
-    expect(stages[0].textContent).toContain("✓ Committed");
-    expect(within(card(1)).getByRole("button", { name: "Stage" }).hasAttribute("disabled")).toBe(true);
-    expect(within(stages[0]!).queryByRole("button", { name: "Commit" })).toBeNull();
+    const done = screen.getAllByRole("region")[0]!;
+    expect(done.textContent).toBe("✓feat: editedCommitted");
+    expect(within(done).queryByRole("button")).toBeNull();
+    expect(screen.queryByText("Nothing left to review.")).toBeNull();
+    s.stages[1]!.committed = true;
+    review(s);
+    expect(screen.getByText("Nothing left to review.")).toBeTruthy();
   });
 });
 
@@ -212,8 +206,18 @@ describe("reading", () => {
   it("highlights a stage that is clicked, and keeps it when the state updates", async () => {
     review();
     layOut(0);
-    await userEvent.click(within(card(3)).getByRole("button", { name: "Stage" }));
+    await userEvent.click(within(card(3)).getByRole("checkbox"));
     review();
+    expect(stages()[1]!.className).toContain("stage-reading");
+  });
+
+  it("moves on to the next open stage after a commit", async () => {
+    review();
+    layOut(0);
+    await userEvent.click(commitButton(0));
+    const s = state();
+    s.stages[0]!.committed = true;
+    review(s);
     expect(stages()[1]!.className).toContain("stage-reading");
   });
 });
@@ -227,48 +231,36 @@ describe("actions", () => {
     expect(within(card(2)).getByRole("button", { name: "Open file ↗" })).toBeTruthy();
   });
 
-  it("posts stage, unstage and open file", async () => {
+  it("posts open file", async () => {
     review();
-    await userEvent.click(within(card(1)).getByRole("button", { name: "Stage" }));
-    await userEvent.click(within(card(2)).getByRole("button", { name: "Unstage" }));
     await userEvent.click(within(card(1)).getByRole("button", { name: "Open file ↗" }));
-    expect(sent.slice(1)).toEqual([
-      { type: "stageHunk", hunkId: "h1" },
-      { type: "unstageHunk", hunkId: "h2" },
-      { type: "openFile", hunkId: "h1" },
-    ]);
+    expect(sent.at(-1)).toEqual({ type: "openFile", hunkId: "h1" });
   });
 
-  it("commits with the edited message", async () => {
+  it("commits every change of the stage with the edited message, once", async () => {
     review();
-    const field = screen.getAllByLabelText("Commit message")[0];
+    const field = screen.getAllByLabelText("Commit message")[0]!;
     await userEvent.clear(field);
+    expect(commitButton(0).hasAttribute("disabled")).toBe(true);
     await userEvent.type(field, "feat: edited");
     await userEvent.click(commitButton(0));
-    expect(sent.at(-1)).toEqual({ type: "commit", stageIndex: 0, message: "feat: edited" });
+    expect(sent.at(-1)).toEqual({ type: "commit", stageId: "s1", message: "feat: edited", hunkIds: ["h1", "h2"] });
+    expect(commitButton(0).textContent).toBe("Committing…");
+    expect(commitButton(0).hasAttribute("disabled")).toBe(true);
+    review();
+    expect(commitButton(0).textContent).toBe("Commit 2 changes");
   });
 
-  it("disables commit until a hunk of the stage is staged", () => {
-    const s = state();
-    s.stages[0]!.hunks = [hunk(1), hunk(2)];
-    review(s);
+  it("leaves unticked changes out, and needs one ticked", async () => {
+    review();
+    await userEvent.click(within(card(1)).getByRole("checkbox"));
+    expect(commitButton(0).textContent).toBe("Commit 1 of 2 changes");
+    await userEvent.click(commitButton(0));
+    expect(sent.at(-1)).toMatchObject({ hunkIds: ["h2"] });
+    review();
+    await userEvent.click(within(card(2)).getByRole("checkbox"));
     expect(commitButton(0).hasAttribute("disabled")).toBe(true);
   });
-
-  it("blocks commit while another stage has staged hunks, and links to it", async () => {
-    const s = state();
-    s.stages[1]!.hunks = [hunk(3, { staged: true })];
-    review(s);
-    const [first, second] = screen.getAllByRole("region") as [HTMLElement, HTMLElement];
-    expect(within(second).getByRole("button", { name: "Commit" }).hasAttribute("disabled")).toBe(true);
-    const scroll = vi.fn();
-    first.scrollIntoView = scroll;
-    await userEvent.click(within(second).getByRole("button", { name: "currently staged" }));
-    expect(scroll).toHaveBeenCalled();
-    expect(first.className).toContain("stage-reading");
-    expect(second.className).toContain("stage-dimmed");
-  });
-
 });
 
 describe("discard", () => {
@@ -299,14 +291,14 @@ describe("stale", () => {
     review();
     host({ type: "stale" });
     expect(screen.getByRole("alert").textContent).toContain("Files changed since this plan was made");
-    for (const name of ["Stage", "Discard", "Unstage", "Open file ↗", "Commit"]) {
+    for (const name of ["Discard", "Open file ↗", /^Commit/]) {
       for (const b of screen.getAllByRole("button", { name })) {
         expect(b.hasAttribute("disabled")).toBe(true);
       }
     }
     expect((screen.getAllByLabelText("Commit message")[0] as HTMLInputElement).disabled).toBe(true);
     const before = sent.length;
-    fireEvent.click(within(card(1)).getByRole("button", { name: "Stage" }));
+    fireEvent.click(within(card(1)).getByRole("button", { name: "Discard" }));
     expect(sent.length).toBe(before);
     await userEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Rerun review" }));
     expect(sent.at(-1)).toEqual({ type: "rerun" });
@@ -317,7 +309,7 @@ describe("stale", () => {
     host({ type: "stale" });
     review();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(within(card(1)).getByRole("button", { name: "Stage" }).hasAttribute("disabled")).toBe(false);
+    expect(within(card(1)).getByRole("button", { name: "Discard" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("drops a pending discard confirm", () => {

@@ -1,6 +1,6 @@
 # diff-boss: PRD (compressed)
 
-diff-boss is a VS Code extension. The agent session that wrote a set of unstaged changes plans them as conventional-commit stages in reading order, with a plain sentence for each change. diff-boss checks the plan and the developer stages and commits it from inside the editor.
+diff-boss is a VS Code extension. The agent session that wrote a set of unstaged changes plans them as conventional-commit stages in reading order, with a plain sentence for each change. diff-boss checks the plan and the developer commits it stage by stage from inside the editor.
 
 ## §3 Glossary
 
@@ -11,7 +11,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 | **Stage** | One conventional commit: a `type(scope): description` header and the files or hunks it claims. |
 | **File key** | A key in a stage's `files`. `path` claims every hunk of the file not claimed elsewhere; `path#n` claims the file's n-th hunk. Its value is the summary, which may be empty. |
 | **Problem** | One validator finding, printed as `✗ <field>: <what to change>`. |
-| **Review session** | One run over a working tree: the hunks collected, the accepted plan, and how far the developer has staged and committed. |
+| **Review session** | One run over a working tree: the hunks collected, the accepted plan, and which stages are committed. |
 
 ## §4 Features
 
@@ -41,14 +41,16 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 - "Open file" opens the hunk's file at the hunk's first line.
 - Scrolling highlights the stage being read and dims the others.
 
-### F4. Stage, discard and commit from the plan
+### F4. Commit and discard from the plan
 
 **Consequences (testable)**
-- "Stage" adds exactly that hunk to the index, and its card then shows "Staged" with an "Unstage" action.
-- "Unstage" removes exactly that hunk from the index.
+- Every hunk starts ticked. "Commit" stages exactly the ticked hunks of the stage and creates one commit from them.
+- Unticked hunks stay in the working tree and in the review, as an open stage of their own.
+- "Commit" is refused, and nothing is staged, while the index already holds changes.
+- When the commit fails, the index is left as it was.
 - "Discard" removes that hunk's change from the working tree after the developer confirms.
-- The stage's commit message is pre-filled with its header and can be edited. "Commit" creates one commit from what is staged.
-- Any stage with staged hunks can be committed, in any order.
+- The stage's commit message is pre-filled with its header and can be edited.
+- Any stage can be committed, in any order.
 
 ### F5. Launch from an agent session
 

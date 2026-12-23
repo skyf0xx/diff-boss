@@ -1,6 +1,6 @@
 import * as assert from "node:assert";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
@@ -142,30 +142,65 @@ suite("diff-boss extension", () => {
     assert.strictEqual(seen.at(-1)?.type, "review");
   });
 
-  test("stage and unstage change the index, and commit creates a commit", async () => {
+  test("commit creates a commit of the chosen hunk only", async () => {
     const dir = await newRepoInWorkspace();
     const controller = await startReview(dir);
-    const first = lastReview().stages[0]!.hunks[0]!;
+    const [first, second] = lastReview().stages as [ReviewState["stages"][0], ReviewState["stages"][0]];
 
-    await controller.handleMessage({ type: "stageHunk", hunkId: first.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), first.file);
-    assert.strictEqual(lastReview().stages[0]!.hunks[0]!.staged, true);
+    await controller.handleMessage({ type: "commit", stageId: second.id, message: "fix: edited", hunkIds: [second.hunks[0]!.id] });
+    assert.strictEqual(git(dir, "log", "-1", "--format=%s").trim(), "fix: edited");
+    assert.strictEqual(git(dir, "show", "--name-only", "--format=").trim(), "b.txt");
+    assert.strictEqual(git(dir, "diff", "--name-only").trim(), "a.txt");
+    assert.strictEqual(lastReview().stages[1]!.committed, true);
 
-    await controller.handleMessage({ type: "unstageHunk", hunkId: first.id });
+    await controller.handleMessage({ type: "commit", stageId: first.id, message: "feat: a", hunkIds: [first.hunks[0]!.id] });
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "3");
+    assert.strictEqual(git(dir, "status", "--porcelain").trim(), "");
+  });
+
+  test("a hunk left out stays in the tree and can be committed after", async () => {
+    const dir = await newRepoInWorkspace();
+    writeFileSync(join(dir, "a.txt"), "first\n" + PAD + "one\nTWO\nthree\n");
+    writePlan(dir, { stages: [{ header: "feat: all", files: { "a.txt": "", "b.txt": "" } }] });
+    const controller = await startReview(dir);
+    const stage = lastReview().stages[0]!;
+    assert.strictEqual(stage.hunks.length, 3);
+
+    await controller.handleMessage({ type: "commit", stageId: stage.id, message: "feat: late", hunkIds: [stage.hunks[1]!.id] });
+    assert.match(git(dir, "show", "--format=", "HEAD"), /\+TWO/);
+    assert.doesNotMatch(git(dir, "show", "--format=", "HEAD"), /\+first/);
+    const rest = lastReview().stages[1]!;
+    assert.strictEqual(rest.committed, false);
+
+    await controller.handleMessage({ type: "commit", stageId: rest.id, message: "feat: rest", hunkIds: rest.hunks.map((h) => h.id) });
+    assert.strictEqual(git(dir, "status", "--porcelain").trim(), "");
+  });
+
+  test("a commit is refused while something else is staged", async () => {
+    const dir = await newRepoInWorkspace();
+    const controller = await startReview(dir);
+    const stage = lastReview().stages[0]!;
+    git(dir, "add", "b.txt");
+    await controller.handleMessage({ type: "commit", stageId: stage.id, message: "m", hunkIds: [stage.hunks[0]!.id] });
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "1");
+    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), "b.txt");
+  });
+
+  test("a commit rejected by a hook leaves the index as it was", async () => {
+    const dir = await newRepoInWorkspace();
+    const controller = await startReview(dir);
+    const stage = lastReview().stages[0]!;
+    const hook = join(dir, ".git", "hooks", "pre-commit");
+    mkdirSync(join(dir, ".git", "hooks"), { recursive: true });
+    writeFileSync(hook, "#!/bin/sh\nexit 1\n");
+    chmodSync(hook, 0o755);
+    const commit = { type: "commit", stageId: stage.id, message: "m", hunkIds: [stage.hunks[0]!.id] };
+    await controller.handleMessage(commit);
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "1");
     assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), "");
-    assert.strictEqual(lastReview().stages[0]!.hunks[0]!.staged, false);
-
-    await controller.handleMessage({ type: "stageHunk", hunkId: first.id });
-    await controller.handleMessage({ type: "commit", stageIndex: 0, message: "feat(first): edited message" });
-    assert.strictEqual(git(dir, "log", "-1", "--format=%s").trim(), "feat(first): edited message");
+    rmSync(hook);
+    await controller.handleMessage(commit);
     assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "2");
-    const state = lastReview();
-    assert.strictEqual(state.stages[0]!.committed, true);
-
-    // The second hunk still stages from its stored patch after the index moved.
-    const second = state.stages[1]!.hunks[0]!;
-    await controller.handleMessage({ type: "stageHunk", hunkId: second.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), second.file);
   });
 
   test("discard asks first and reverts after confirm", async () => {
@@ -200,24 +235,25 @@ suite("diff-boss extension", () => {
     assert.strictEqual(readFileSync(path, "utf8"), drifted, "a stale discard changes nothing");
 
     seen.length = 0;
-    await controller.handleMessage({ type: "stageHunk", hunkId: first.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), "", "actions stay refused until rerun");
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: [first.id] });
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "1", "actions stay refused until rerun");
 
     await controller.handleMessage({ type: "rerun" });
     assert.strictEqual(seen[0]?.type, "loading");
     const fresh = lastReview().stages[0]!.hunks[0]!;
-    await controller.handleMessage({ type: "stageHunk", hunkId: fresh.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), fresh.file, "actions work again after rerun");
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: [fresh.id] });
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "2", "actions work again after rerun");
   });
 
-  test("a change to the index after planning makes the next stage post stale", async () => {
+  test("a hunk committed elsewhere after planning makes its commit post stale", async () => {
     const dir = await newRepoInWorkspace();
     const controller = await startReview(dir);
     const first = lastReview().stages[0]!.hunks[0]!;
-    git(dir, "add", first.file);
+    git(dir, "commit", "-q", "-m", "elsewhere", first.file);
 
-    await controller.handleMessage({ type: "stageHunk", hunkId: first.id });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: [first.id] });
     assert.ok(seen.some((m) => m.type === "stale"));
+    assert.strictEqual(git(dir, "log", "-1", "--format=%s").trim(), "elsewhere");
   });
 
   test("rerun starts a fresh session", async () => {
@@ -234,7 +270,7 @@ suite("diff-boss extension", () => {
     const controller = await startReview(dir);
     seen.length = 0;
     await controller.handleMessage({ type: "nope" });
-    await controller.handleMessage({ type: "commit", stageIndex: -1, message: "x" });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "x", hunkIds: [] });
     assert.deepStrictEqual(seen, []);
   });
 

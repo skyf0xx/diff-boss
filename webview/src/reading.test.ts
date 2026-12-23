@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readingLine, stageAt } from "./reading";
+import { readingLine, stageAt, successor } from "./reading";
 
 describe("readingLine", () => {
   it("runs from the top of the page to the bottom", () => {
@@ -22,5 +22,17 @@ describe("stageAt", () => {
     expect(stageAt(400, [80, 400, 900])).toBe(1);
     expect(stageAt(5000, [80, 400, 900])).toBe(2);
     expect(stageAt(0, [])).toBeUndefined();
+  });
+});
+
+describe("successor", () => {
+  it("is the stage that takes the place of the one that left", () => {
+    expect(successor("b", ["a", "b", "c"], ["a", "c"])).toBe("c");
+    expect(successor("b", ["a", "b", "c"], ["a", "b+", "c"])).toBe("b+");
+    expect(successor("c", ["a", "b", "c"], ["a", "b"])).toBe("b");
+  });
+  it("is undefined when nothing is left or the stage was not listed", () => {
+    expect(successor("a", ["a"], [])).toBeUndefined();
+    expect(successor("z", ["a"], ["a"])).toBeUndefined();
   });
 });

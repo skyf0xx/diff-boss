@@ -1,85 +1,93 @@
 import { useState } from "react";
 import type { ReviewStage } from "../../src/contract";
 import { HunkCard, type PendingDiscard } from "./HunkCard";
-import { stageId } from "./reading";
+import { stageElementId } from "./reading";
 
 interface Props {
   stage: ReviewStage;
-  index: number;
+  position: number;
   /** Undefined when no stage is singled out. */
   focus: "reading" | "dimmed" | undefined;
   disabled: boolean;
-  /** Another stage with staged hunks, which would end up in this stage's commit. */
-  blockedBy: number | undefined;
+  committing: boolean;
+  excluded: ReadonlySet<string>;
   pendingDiscard: PendingDiscard | undefined;
-  onStage(id: string): void;
-  onUnstage(id: string): void;
+  onInclude(id: string, included: boolean): void;
   onRequestDiscard(id: string): void;
   onConfirmDiscard(id: string): void;
   onCancelDiscard(): void;
   onOpenFile(id: string): void;
-  onCommit(index: number, message: string): void;
+  onCommit(message: string, hunkIds: string[]): void;
   onRead(): void;
-  onReveal(index: number): void;
 }
 
-export function StageSection({ stage, index, focus, disabled, blockedBy, onCommit, onRead, onReveal, ...card }: Props) {
+function commitLabel(chosen: number, total: number): string {
+  if (total === 1) return "Commit";
+  return chosen === total ? `Commit ${total} changes` : `Commit ${chosen} of ${total} changes`;
+}
+
+export function StageSection({
+  stage,
+  position,
+  focus,
+  disabled,
+  committing,
+  excluded,
+  onCommit,
+  onRead,
+  ...card
+}: Props) {
   const [message, setMessage] = useState(stage.commitMessage);
-  const fieldId = `commit-message-${index}`;
-  const hasStaged = stage.hunks.some((h) => h.staged);
-  const cls = ["stage", focus ? `stage-${focus}` : "", stage.committed ? "stage-done" : ""]
-    .filter(Boolean)
-    .join(" ");
+  const label = `Stage ${position}: ${stage.header}`;
+  if (stage.committed) {
+    return (
+      <section className="stage stage-done" aria-label={label}>
+        <span className="done-mark" aria-hidden="true">✓</span>
+        <code>{stage.commitMessage}</code>
+        <span>Committed</span>
+      </section>
+    );
+  }
+
+  const chosen = stage.hunks.filter((h) => !excluded.has(h.id)).map((h) => h.id);
+  const fieldId = `commit-message-${stage.id}`;
   return (
     <section
-      id={stageId(index)}
-      className={cls}
-      aria-label={`Stage ${index + 1}: ${stage.header}`}
+      id={stageElementId(stage.id)}
+      className={focus ? `stage stage-${focus}` : "stage"}
+      aria-label={label}
       aria-current={focus === "reading" ? "step" : undefined}
       onPointerDown={onRead}
       onFocus={onRead}
     >
-      <h2 className="stage-header">
-        <code>{stage.header}</code>
-        {stage.committed && <span className="badge">✓ Committed</span>}
+      <h2 className="stage-title">
+        <label className="sr-only" htmlFor={fieldId}>Commit message</label>
+        <input
+          id={fieldId}
+          type="text"
+          value={message}
+          disabled={disabled || committing}
+          onChange={(e) => setMessage(e.target.value)}
+        />
       </h2>
       {stage.hunks.map((hunk) => (
-        <HunkCard key={hunk.id} hunk={hunk} disabled={disabled || stage.committed} {...card} />
+        <HunkCard
+          key={hunk.id}
+          hunk={hunk}
+          disabled={disabled || committing}
+          included={!excluded.has(hunk.id)}
+          {...card}
+        />
       ))}
-      {!stage.committed && (
-        <div className="commit-row">
-          <label htmlFor={fieldId}>Commit message</label>
-          <input
-            id={fieldId}
-            type="text"
-            value={message}
-            disabled={disabled}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-          {hasStaged && blockedBy !== undefined && (
-            <p className="blocked">
-              Commit or unstage the{" "}
-              <button
-                type="button"
-                className="inline-link"
-                onClick={() => onReveal(blockedBy)}
-              >
-                currently staged
-              </button>{" "}
-              hunks first.
-            </p>
-          )}
-          <div className="actions">
-            <button
-              type="button"
-              disabled={disabled || !hasStaged || blockedBy !== undefined}
-              onClick={() => onCommit(index, message)}
-            >
-              Commit
-            </button>
-          </div>
-        </div>
-      )}
+      <div className="commit-row controls">
+        <button
+          type="button"
+          disabled={disabled || committing || chosen.length === 0 || message.trim() === ""}
+          onClick={() => onCommit(message, chosen)}
+        >
+          {committing ? "Committing…" : commitLabel(chosen.length, stage.hunks.length)}
+        </button>
+      </div>
     </section>
   );
 }

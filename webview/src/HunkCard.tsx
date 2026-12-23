@@ -9,8 +9,8 @@ interface Props {
   hunk: ReviewHunk;
   disabled: boolean;
   pendingDiscard: PendingDiscard | undefined;
-  onStage(id: string): void;
-  onUnstage(id: string): void;
+  included: boolean;
+  onInclude(id: string, included: boolean): void;
   onRequestDiscard(id: string): void;
   onConfirmDiscard(id: string): void;
   onCancelDiscard(): void;
@@ -27,56 +27,35 @@ function withCode(text: string) {
   return text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
 }
 
-export function HunkCard({ hunk, disabled, pendingDiscard, ...on }: Props) {
+export function HunkCard({ hunk, disabled, included, pendingDiscard, ...on }: Props) {
   const confirming = pendingDiscard?.hunkId === hunk.id ? pendingDiscard : undefined;
   return (
-    <article className="card" aria-label={`Hunk ${hunk.number}: ${hunk.file}`}>
-      <header className="card-header">
-        <span className="card-number">{hunk.number}</span>
-        <span className="card-file">{hunk.file}</span>
-        {hunk.status === "renamed" && <span className="card-status">{hunk.status}</span>}
-      </header>
-      {hunk.summary && <p className="card-summary">{withCode(hunk.summary)}</p>}
+    <article className={included ? "card" : "card card-excluded"} aria-label={`Hunk ${hunk.number}: ${hunk.file}`}>
+      <label className="card-summary">
+        <input
+          type="checkbox"
+          checked={included}
+          disabled={disabled}
+          onChange={(e) => on.onInclude(hunk.id, e.target.checked)}
+        />
+        {hunk.summary ? <span>{withCode(hunk.summary)}</span> : <span className="muted">Include this change</span>}
+      </label>
       {hunk.readabilityGrade !== undefined && (
         <p className="readability" title="Reading grade above 8. The summary may use long or uncommon words.">
           Hard to read · grade {hunk.readabilityGrade.toFixed(1)}
         </p>
       )}
-      <DiffView patch={hunk.patch} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} />
-      <div className="actions">
-        {hunk.staged ? (
-          <>
-            <span className="staged-label">✓ Staged</span>
-            <button type="button" disabled={disabled} onClick={() => on.onUnstage(hunk.id)}>
-              Unstage
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" disabled={disabled} onClick={() => on.onStage(hunk.id)}>
-              Stage
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={disabled}
-              onClick={() => on.onRequestDiscard(hunk.id)}
-            >
-              Discard
-            </button>
-          </>
-        )}
+      <DiffView patch={hunk.patch} file={hunk.file} heading={FILE_HEADINGS[hunk.status]}>
+        {hunk.status === "renamed" && <span className="muted">Renamed</span>}
+        <button type="button" className="quiet" disabled={disabled} onClick={() => on.onRequestDiscard(hunk.id)}>
+          Discard
+        </button>
         {hunk.status !== "deleted" && (
-          <button
-            type="button"
-            className="link"
-            disabled={disabled}
-            onClick={() => on.onOpenFile(hunk.id)}
-          >
+          <button type="button" className="quiet" disabled={disabled} onClick={() => on.onOpenFile(hunk.id)}>
             Open file ↗
           </button>
         )}
-      </div>
+      </DiffView>
       {confirming && (
         <div className="confirm" role="alertdialog" aria-label={`Confirm discard of hunk ${hunk.number}`}>
           <p>Discard this hunk? Its change is removed from the working tree.</p>

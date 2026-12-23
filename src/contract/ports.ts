@@ -36,6 +36,8 @@ export interface GitPort {
   stage(hunk: Hunk): Promise<void>;
   unstage(hunk: Hunk): Promise<void>;
   discard(hunk: Hunk): Promise<void>;
+  /** Whether the index holds changes that the next commit would include. */
+  hasStaged(): Promise<boolean>;
   /** Creates one commit from what is staged. */
   commit(message: string): Promise<void>;
 }

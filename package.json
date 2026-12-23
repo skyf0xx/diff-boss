@@ -1,7 +1,7 @@
 {
   "name": "diff-boss",
   "displayName": "diff-boss",
-  "description": "Shows the unstaged changes an agent session planned as conventional-commit stages, then stages, discards and commits each stage from one review view.",
+  "description": "Shows the unstaged changes an agent session planned as conventional-commit stages, then commits each stage from one review view, with any change left out or discarded.",
   "repository": {
     "type": "git",
     "url": "https://github.com/skyf0xx/diff-boss.git"
