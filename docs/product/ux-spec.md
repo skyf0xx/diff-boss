@@ -11,7 +11,7 @@ Source: `Review view (stages).pdf`.
   - the summary sentence, when the plan gives one,
   - the hunk header and the patch, with added and removed lines,
   - actions: **Stage** and **Discard**, or **✓ Staged** and **Unstage** once staged, plus **Open file ↗** unless the file is deleted. **New file** or **File deleted** heads the patch of a whole-file change, in place of the line number.
-- Each stage ends with a **Commit message** field and **Commit \<type\>** and **Skip** buttons.
+- Each stage ends with a **Commit message** field and **Commit** and **Skip** buttons. **Commit** is disabled until a hunk of the stage is staged, including on a skipped stage. While another stage has staged hunks, it is disabled with **Commit or unstage the currently staged hunks first.**, where **currently staged** scrolls to that stage.
 
 ## Flow
 

@@ -237,6 +237,19 @@ describe("ReviewController", () => {
       expect(posted.length).toBe(n);
     });
 
+    it("commits a skipped stage with staged hunks, and refuses other stages while they are staged", async () => {
+      const { controller, git, host, posted } = setup();
+      await controller.start();
+      await controller.handleMessage({ type: "stageHunk", hunkId: "h1" });
+      await controller.handleMessage({ type: "skip", stageIndex: 0 });
+      await controller.handleMessage({ type: "commit", stageIndex: 1, message: "second" });
+      expect(git.commit).not.toHaveBeenCalled();
+      expect(host.showError).toHaveBeenCalledWith("diff-boss: commit or unstage the other stage's staged hunks first");
+      await controller.handleMessage({ type: "commit", stageIndex: 0, message: "first" });
+      expect(git.commit).toHaveBeenCalledWith("first");
+      expect(posted.at(-1)).toMatchObject({ state: { currentStage: 1 } });
+    });
+
     it("ignores a second commit of an already committed stage", async () => {
       const { controller, git } = setup();
       await controller.start();

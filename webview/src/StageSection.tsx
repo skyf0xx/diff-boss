@@ -7,6 +7,8 @@ interface Props {
   index: number;
   current: boolean;
   disabled: boolean;
+  /** Another stage with staged hunks, which would end up in this stage's commit. */
+  blockedBy: number | undefined;
   pendingDiscard: PendingDiscard | undefined;
   onStage(id: string): void;
   onUnstage(id: string): void;
@@ -18,14 +20,16 @@ interface Props {
   onSkip(index: number): void;
 }
 
-export function StageSection({ stage, index, current, disabled, onCommit, onSkip, ...card }: Props) {
+export function StageSection({ stage, index, current, disabled, blockedBy, onCommit, onSkip, ...card }: Props) {
   const [message, setMessage] = useState(stage.commitMessage);
   const fieldId = `commit-message-${index}`;
+  const hasStaged = stage.hunks.some((h) => h.staged);
+  const committable = current || hasStaged;
   const cls = ["stage", current ? "stage-current" : "", stage.committed ? "stage-done" : ""]
     .filter(Boolean)
     .join(" ");
   return (
-    <section className={cls} aria-label={`Stage ${index + 1}: ${stage.header}`} aria-current={current ? "step" : undefined}>
+    <section id={`stage-${index}`} className={cls} aria-label={`Stage ${index + 1}: ${stage.header}`} aria-current={current ? "step" : undefined}>
       <h2 className="stage-header">
         <code>{stage.header}</code>
         {stage.committed && <span className="badge">✓ Committed</span>}
@@ -43,10 +47,23 @@ export function StageSection({ stage, index, current, disabled, onCommit, onSkip
             disabled={disabled}
             onChange={(e) => setMessage(e.target.value)}
           />
+          {committable && blockedBy !== undefined && (
+            <p className="blocked">
+              Commit or unstage the{" "}
+              <button
+                type="button"
+                className="inline-link"
+                onClick={() => document.getElementById(`stage-${blockedBy}`)?.scrollIntoView({ behavior: "smooth" })}
+              >
+                currently staged
+              </button>{" "}
+              hunks first.
+            </p>
+          )}
           <div className="actions">
             <button
               type="button"
-              disabled={disabled || !current}
+              disabled={disabled || !hasStaged || blockedBy !== undefined}
               onClick={() => onCommit(index, message)}
             >
               Commit

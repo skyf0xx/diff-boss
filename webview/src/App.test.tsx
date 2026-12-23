@@ -211,6 +211,32 @@ describe("actions", () => {
     expect(sent.at(-1)).toEqual({ type: "commit", stageIndex: 0, message: "feat: edited" });
   });
 
+  it("disables commit, not skip, until a hunk of the stage is staged", () => {
+    const s = state();
+    s.stages[0]!.hunks = [hunk(1), hunk(2)];
+    review(s);
+    expect(commitButton(0).hasAttribute("disabled")).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Skip" })[0]!.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("blocks commit while another stage has staged hunks, and links to it", async () => {
+    const s = state({ currentStage: 1 });
+    s.stages[1]!.hunks = [hunk(3, { staged: true })];
+    review(s);
+    const [first, second] = screen.getAllByRole("region") as [HTMLElement, HTMLElement];
+    expect(within(second).getByRole("button", { name: "Commit" }).hasAttribute("disabled")).toBe(true);
+    const scroll = vi.fn();
+    first.scrollIntoView = scroll;
+    await userEvent.click(within(second).getByRole("button", { name: "currently staged" }));
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it("lets a skipped stage with staged hunks be committed", async () => {
+    review(state({ currentStage: 1 }));
+    await userEvent.click(commitButton(0));
+    expect(sent.at(-1)).toMatchObject({ type: "commit", stageIndex: 0 });
+  });
+
   it("skips the current stage and disables commit and skip elsewhere", async () => {
     review();
     await userEvent.click(screen.getAllByRole("button", { name: "Skip" })[0]);

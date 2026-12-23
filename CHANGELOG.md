@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Commit** needs a staged hunk in its stage, and is blocked while another stage has staged hunks. A skipped stage with staged hunks can be committed.
 - New and deleted files are headed **New file** and **File deleted**. Deleted files have no **Open file**.
 - Backticked names in summaries show as code.
 - Buttons read **Stage** and **Commit**.

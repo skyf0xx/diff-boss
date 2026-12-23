@@ -241,11 +241,19 @@ export class ReviewController {
     const state = this.state;
     const stage = state?.stages[stageIndex];
     if (!state || !stage || this.stale) return;
-    if (stageIndex !== state.currentStage || stage.committed) return;
+    const current = stageIndex === state.currentStage;
+    if (stage.committed || (!current && !stage.hunks.some((h) => h.staged))) return;
+    if (state.stages.some((s) => s !== stage && !s.committed && s.hunks.some((h) => h.staged))) {
+      this.deps.host.showError("diff-boss: commit or unstage the other stage's staged hunks first");
+      return;
+    }
     await this.deps.git.commit(message);
     stage.committed = true;
     stage.commitMessage = message;
-    state.currentStage = Math.min(stageIndex + 1, state.stages.length);
+    if (current) {
+      do state.currentStage++;
+      while (state.stages[state.currentStage]?.committed);
+    }
     this.emitState();
   }
 

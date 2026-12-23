@@ -55,6 +55,10 @@ export function App({ api }: { api: VsCodeApi }) {
   }, [api]);
 
   const rerun = () => post({ type: "rerun" });
+  const stagedStages =
+    view.kind === "review"
+      ? view.state.stages.flatMap((s, i) => (!s.committed && s.hunks.some((h) => h.staged) ? [i] : []))
+      : [];
 
   return (
     <main className="app">
@@ -91,6 +95,7 @@ export function App({ api }: { api: VsCodeApi }) {
             index={i}
             current={i === view.state.currentStage}
             disabled={stale}
+            blockedBy={stagedStages.find((other) => other !== i)}
             pendingDiscard={discard}
             onStage={(hunkId) => post({ type: "stageHunk", hunkId })}
             onUnstage={(hunkId) => post({ type: "unstageHunk", hunkId })}
