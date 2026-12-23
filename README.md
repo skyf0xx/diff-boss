@@ -44,11 +44,11 @@ The plan:
 
 ## The review view
 
-- Each stage starts with its commit message, which you can edit. Below it, each change shows its summary, then the code. The file name and line sit above the code; names in backticks show as code. A new or deleted file says so. A summary above reading grade 8 shows a **Hard to read** marker.
+- Each stage starts with its commit message, which you can edit. Below it, each change shows its summary, then the code. The file name and line sit above the code; names in backticks show as code. A new or deleted file says so, and a deleted one has its name struck through. A summary above reading grade 8 shows a **Hard to read** marker.
 - Every change starts ticked. **Commit** stages and commits the ticked ones. Unticked changes stay in your working tree, and in the review as their own stage. Stages can be committed in any order, and a committed stage folds to one line.
 - **Commit** is refused while something else is already staged, so nothing joins the commit by surprise. If the commit fails, for example on a hook, the changes are unstaged again.
 - **Discard** removes a change from the working tree after you confirm. **Open file** opens the file at the change; a deleted file has no such button.
-- The stage you are reading is highlighted as you scroll, and the others are dimmed with their buttons hidden. Clicking a stage highlights it too.
+- The stage you are reading is highlighted as you scroll, with a bar on its left in the colours of the VS Code gutter: green when it only adds, red when it only removes, blue when it does both. The other stages stay dimmed with their buttons hidden; clicking one highlights it too.
 - If a file changes after the plan was made, actions are refused and the view shows **Files changed since this plan was made** with **Rerun review**, which rereads the plan.
 
 Only unstaged changes are reviewed.

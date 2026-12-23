@@ -9,7 +9,10 @@ body {
 .app { max-width: 60rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
 h1 { font-size: 1.4em; font-weight: 600; }
 .stage { margin: 0 0 2.25rem; padding-left: 1rem; border-left: 3px solid transparent; transition: opacity 150ms, border-color 150ms; }
-.stage-reading { border-left-color: var(--vscode-focusBorder); }
+.stage-added { --kind: var(--vscode-editorGutter-addedBackground, #2ea043); }
+.stage-removed { --kind: var(--vscode-editorGutter-deletedBackground, #f85149); }
+.stage-mixed { --kind: var(--vscode-editorGutter-modifiedBackground, var(--vscode-focusBorder)); }
+.stage-reading { border-left-color: var(--kind); }
 .stage-dimmed { opacity: 0.45; }
 .stage-done { display: flex; gap: 0.6rem; align-items: baseline; margin-bottom: 1rem; color: var(--vscode-descriptionForeground); }
 .stage-done + .stage:not(.stage-done) { margin-top: 1.75rem; }

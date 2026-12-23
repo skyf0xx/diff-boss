@@ -138,11 +138,12 @@ interface Props {
   file: string;
   /** Replaces the line number beside the file name, for a whole-file change. */
   heading?: string;
+  deleted?: boolean;
   /** Controls at the end of the title bar. */
   children?: ReactNode;
 }
 
-export function DiffView({ patch, file, heading, children }: Props) {
+export function DiffView({ patch, file, heading, deleted, children }: Props) {
   const rows = useMemo(() => diffRows(patch), [patch]);
   const segments = useMemo(() => rowSegments(rows, file), [rows, file]);
   const first = rows[0]?.type === "header" ? rows[0] : undefined;
@@ -150,7 +151,7 @@ export function DiffView({ patch, file, heading, children }: Props) {
   return (
     <div className="diff">
       <div className="diff-bar-top">
-        <span className="diff-file">{file}</span>
+        {deleted ? <del className="diff-file">{file}</del> : <span className="diff-file">{file}</span>}
         {place && <span className="diff-place">{place}</span>}
         {first?.context && <span className="diff-hunk-context">{first.context}</span>}
         <span className="controls">{children}</span>

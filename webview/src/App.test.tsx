@@ -101,6 +101,7 @@ describe("file headings", () => {
     review(s);
     expect(within(card(1)).getByText(heading)).toBeTruthy();
     expect(within(card(1)).queryByText(status)).toBeNull();
+    expect(within(card(1)).getByText("src/file1.ts").tagName).toBe(status === "deleted" ? "DEL" : "SPAN");
   });
 });
 
@@ -191,15 +192,15 @@ describe("reading", () => {
 
   it("dims nothing while the page fits", () => {
     review();
-    for (const s of stages()) expect(s.className).toBe("stage");
+    for (const s of stages()) expect(s.className).toBe("stage stage-mixed");
   });
 
   it("highlights the stage scrolled to and dims the others", () => {
     review();
     layOut(0);
-    expect(stages().map((s) => s.className)).toEqual(["stage stage-reading", "stage stage-dimmed"]);
+    expect(stages().map((s) => s.className)).toEqual(["stage stage-mixed stage-reading", "stage stage-mixed stage-dimmed"]);
     layOut(1500);
-    expect(stages().map((s) => s.className)).toEqual(["stage stage-dimmed", "stage stage-reading"]);
+    expect(stages().map((s) => s.className)).toEqual(["stage stage-mixed stage-dimmed", "stage stage-mixed stage-reading"]);
     expect(stages()[1]!.getAttribute("aria-current")).toBe("step");
   });
 

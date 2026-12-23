@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ReviewStage } from "../../src/contract";
+import { changeKind } from "./change-kind";
 import { HunkCard, type PendingDiscard } from "./HunkCard";
 import { stageElementId } from "./reading";
 
@@ -54,7 +55,7 @@ export function StageSection({
   return (
     <section
       id={stageElementId(stage.id)}
-      className={focus ? `stage stage-${focus}` : "stage"}
+      className={["stage", `stage-${changeKind(stage.hunks)}`, focus && `stage-${focus}`].filter(Boolean).join(" ")}
       aria-label={label}
       aria-current={focus === "reading" ? "step" : undefined}
       onPointerDown={onRead}

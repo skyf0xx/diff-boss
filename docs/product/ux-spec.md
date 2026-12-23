@@ -12,7 +12,7 @@ The developer is deciding whether a change is right and can be committed. The vi
 - Each stage ends with one button: **Commit**, **Commit 2 changes** or **Commit 1 of 2 changes**. It stages and commits the ticked changes, and needs one ticked and a message.
 - A committed stage folds to one line. Changes left out of it follow as an open stage. The highlight moves to the next open stage.
 - When every stage is committed, the view says **Nothing left to review.**
-- The stage being read has a coloured left border and the others are dimmed, with their buttons hidden until hover or focus. It follows the scroll position, from the first stage at the top of the page to the last at the bottom. Clicking or focusing a control moves it to that stage. A page too short to scroll dims nothing until a stage is clicked. High-contrast themes show the border without dimming.
+- The stage being read has a left border in the VS Code gutter colours: added when it only adds lines, deleted when it only removes them, modified when it does both or renames. A new file counts as added and a deleted file as deleted; a deleted file also has its name struck through. No meaning rests on the colour alone: the code and the file label say the same. The stage being read is at full strength and the others are dimmed, with their buttons hidden until hover or focus. It follows the scroll position, from the first stage at the top of the page to the last at the bottom. Clicking or focusing a control moves it to that stage. A page too short to scroll dims nothing until a stage is clicked. High-contrast themes show the border without dimming.
 
 ## Flow
 

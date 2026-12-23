@@ -45,7 +45,7 @@ export function HunkCard({ hunk, disabled, included, pendingDiscard, ...on }: Pr
           Hard to read · grade {hunk.readabilityGrade.toFixed(1)}
         </p>
       )}
-      <DiffView patch={hunk.patch} file={hunk.file} heading={FILE_HEADINGS[hunk.status]}>
+      <DiffView patch={hunk.patch} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} deleted={hunk.status === "deleted"}>
         {hunk.status === "renamed" && <span className="muted">Renamed</span>}
         <button type="button" className="quiet" disabled={disabled} onClick={() => on.onRequestDiscard(hunk.id)}>
           Discard
