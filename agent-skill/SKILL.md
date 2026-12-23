@@ -16,16 +16,16 @@ Run it with your plan in place of `PLAN`:
 
 ```bash
 D="$(git rev-parse --absolute-git-dir)/diff-boss"; mkdir -p "$D"; rm -f "$D/result.json"
-cat > "$D/plan.json" <<'JSON'
+cat > "$D/plan.tmp" <<'JSON'
 PLAN
 JSON
-code "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"; sleep 1.5
-code --open-url "vscode://diff-boss.diff-boss/review?path=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$(git rev-parse --show-toplevel)")"
+mv "$D/plan.tmp" "$D/plan.json"
+code "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 for i in $(seq 60); do [ -f "$D/result.json" ] && break; sleep 0.5; done; cat "$D/result.json"
 ```
 
 - `{"ok":true,…}`: tell the user in one line, with the stage headers.
 - `{"ok":false,"problems":[…]}`: fix what each `✗` line names and run again. After three tries, show the problems.
-- No output: ask the user for the diff-boss notice in VS Code. "unknown link" means the window needs **Developer: Reload Window**; "Refusing to review" means the wrong window got the link; otherwise an "open this URI" prompt is waiting.
+- No output: ask the user to run **Developer: Reload Window** in the repo's window and check it is trusted, then run again.
 
 Use `cursor` in place of `code` in Cursor.

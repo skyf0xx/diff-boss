@@ -6,10 +6,10 @@ import type { Hunk } from "../contract/hunk";
 import type { HostToWebview } from "../contract/messages";
 import { GitCommandError } from "../contract/ports";
 import type { GitPort } from "../contract/ports";
-import { LaunchRefusedError, parsePathParam, resolveRepoPath } from "./activate";
+import { LaunchRefusedError, resolveRepoPath } from "./activate";
 import { ReviewController, type ControllerDeps, type PlanSource } from "./controller";
 import { firstNewLine } from "./hunk-location";
-import { FilePlanSource, PLAN_FILE, RESULT_FILE, handoffDir } from "./handoff";
+import { FilePlanSource, PLAN_FILE, RESULT_FILE, handoffDir, isPending, repoForHandoffDir } from "./handoff";
 import { runGitChecked } from "../git";
 import { buildCsp, renderHtml } from "./panel";
 
@@ -53,17 +53,6 @@ describe("renderHtml CSP placement", () => {
     expect(meta).toBeLessThan(out.indexOf("<link"));
     expect(meta).toBeLessThan(out.indexOf('<meta charset'));
     expect(out.slice(script)).toMatch(/^<script nonce="N0NCE" type="module"/);
-  });
-});
-
-describe("parsePathParam", () => {
-  it("takes the already-decoded value literally, including +, % and &", () => {
-    expect(parsePathParam("path=/tmp/a+b")).toBe("/tmp/a+b");
-    expect(parsePathParam("path=/tmp/c++ 100% a&b")).toBe("/tmp/c++ 100% a&b");
-    expect(parsePathParam("x=1&path=/tmp/a b")).toBe("/tmp/a b");
-    expect(parsePathParam("path=")).toBe("");
-    expect(parsePathParam("other=1")).toBeUndefined();
-    expect(parsePathParam("")).toBeUndefined();
   });
 });
 
@@ -356,6 +345,32 @@ describe("agent handoff", () => {
     await runGitChecked(["init", "-q"], { cwd: repo });
     expect(await handoffDir(repo)).toBe(join(repo, ".git", "diff-boss"));
     rmSync(repo, { recursive: true, force: true });
+  });
+
+  it("treats a plan as pending until a result answers it", () => {
+    const dir = tmp();
+    expect(isPending(dir)).toBe(false);
+    writeFileSync(join(dir, PLAN_FILE), goodPlan);
+    expect(isPending(dir)).toBe(true);
+    writeFileSync(join(dir, RESULT_FILE), "{}");
+    expect(isPending(dir)).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("finds the work tree a handoff directory belongs to, linked ones included", async () => {
+    const repo = tmp();
+    const linked = join(tmp(), "linked");
+    const run = (args: string[]) => runGitChecked(args, { cwd: repo });
+    await run(["init", "-q"]);
+    await run(["-c", "user.name=t", "-c", "user.email=t@e.st", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x"]);
+    await run(["worktree", "add", "-q", linked]);
+    for (const tree of [repo, linked]) {
+      const dir = await handoffDir(tree);
+      mkdirSync(dir, { recursive: true });
+      expect(await repoForHandoffDir(repo, dir)).toBe(tree);
+    }
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(linked, { recursive: true, force: true });
   });
 
   it("validates the plan file and reports success", async () => {

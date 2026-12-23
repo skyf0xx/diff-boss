@@ -15,7 +15,7 @@
     "SCM Providers"
   ],
   "activationEvents": [
-    "onUri"
+    "onStartupFinished"
   ],
   "capabilities": {
     "untrustedWorkspaces": {

@@ -23,13 +23,9 @@ Then run **Developer: Reload Window** in VS Code.
 
 ## Start a review
 
-In the Claude Code session that made the changes, say "diff-boss this". The session writes its plan to `.git/diff-boss/plan.json` and opens:
+In the Claude Code session that made the changes, say "diff-boss this". The session writes its plan to `.git/diff-boss/plan.json` and opens the repository in VS Code.
 
-```sh
-code --open-url "vscode://diff-boss.diff-boss/review?path=/abs/repo"
-```
-
-diff-boss validates the plan, opens the review and writes `.git/diff-boss/result.json`: `{ "ok": true, "stages": n }`, or `{ "ok": false, "problems": [...] }` with one `✗` line per problem for the session to fix. The path must be inside a folder open in VS Code. The first time, VS Code asks whether to let diff-boss open the link.
+The window holding the repository notices the plan, validates it, opens the review and writes `.git/diff-boss/result.json`: `{ "ok": true, "stages": n }`, or `{ "ok": false, "problems": [...] }` with one `✗` line per problem for the session to fix.
 
 The plan:
 

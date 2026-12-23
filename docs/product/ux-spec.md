@@ -15,7 +15,7 @@ Source: `Review view (stages).pdf`.
 
 ## Flow
 
-1. The agent session writes `plan.json` and opens `vscode://diff-boss.diff-boss/review?path=<repo>`.
-2. The extension collects the hunks and validates the plan. On problems, the session fixes the plan and opens the link again.
+1. The agent session writes `plan.json` and opens the repository in VS Code.
+2. The extension collects the hunks and validates the plan. On problems, the session fixes the plan and writes it again.
 3. The review view opens with the accepted plan.
 4. Stage by stage, the developer stages hunks (or discards them), reviews the commit message and commits or skips the stage.

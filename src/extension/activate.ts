@@ -6,9 +6,7 @@ import { GitCliPort, GitScratchIndex } from "../git";
 import { ReviewController } from "./controller";
 import { FilePlanSource, handoffDir } from "./handoff";
 import { ReviewPanel } from "./panel";
-
-/** Validates `<git-dir>/diff-boss/plan.json` and opens the review with it. */
-export const REVIEW_URI_PATH = "/review";
+import { watchPlans } from "./watch";
 
 export class LaunchRefusedError extends Error {
   override readonly name = "LaunchRefusedError";
@@ -45,20 +43,7 @@ export function resolveRepoPath(requested: string | undefined, folders: readonly
   return real;
 }
 
-/**
- * `path` is the link's only parameter, so its value is everything after `path=`. `query` is
- * `vscode.Uri.query`, which VS Code has already percent-decoded, so `&`, `+` and `%` in the
- * value are literal and are not decoded again.
- */
-export function parsePathParam(query: string): string | undefined {
-  const at = query.startsWith("path=") ? 0 : query.indexOf("&path=") + 1;
-  if (at === 0 && !query.startsWith("path=")) return undefined;
-  return query.slice(at + "path=".length);
-}
-
 export interface DiffBossTestApi {
-  /** Same entry point the URI handler uses. */
-  handleUri(uri: vscode.Uri): Promise<void>;
   launch(repoPath?: string): Promise<ReviewController | undefined>;
   controller(): ReviewController | undefined;
   panelsCreated(): number;
@@ -68,6 +53,8 @@ export interface DiffBossTestApi {
    * `undefined`. Adding real folders to a single-folder test workspace restarts the host.
    */
   overrideWorkspaceFolders(folders: readonly string[] | undefined): void;
+  /** Watches the current workspace folders for plans, replacing the earlier watch. */
+  watch(): Promise<void>;
   /** Receives every message the host posts to the webview. Returns an unsubscribe. */
   observe(listener: (message: HostToWebview) => void): () => void;
 }
@@ -159,29 +146,39 @@ export function activate(context: vscode.ExtensionContext): DiffBossApi {
     return controller;
   }
 
-  async function handleUri(uri: vscode.Uri): Promise<void> {
-    if (uri.path !== REVIEW_URI_PATH) {
-      showError(`diff-boss: unknown link ${uri.path}; expected ${REVIEW_URI_PATH}`);
-      return;
-    }
-    let requested: string | undefined;
+  const reviewIfOpen = (repo: string) => {
     try {
-      requested = parsePathParam(uri.query);
+      resolveRepoPath(repo, workspaceFolders());
     } catch {
-      showError("diff-boss: the link has a malformed path");
-      return;
+      return; // another window's worktree
     }
-    await launch(requested);
+    void launch(repo);
+  };
+
+  let watching: vscode.Disposable | undefined;
+  let watchRun = 0;
+  async function watch(): Promise<void> {
+    const run = ++watchRun;
+    const next = await watchPlans(workspaceFolders(), reviewIfOpen);
+    if (run !== watchRun) return next.dispose();
+    watching?.dispose();
+    watching = next;
   }
 
   context.subscriptions.push(
-    vscode.window.registerUriHandler({ handleUri }),
-    { dispose: () => open?.panel.dispose() },
+    vscode.workspace.onDidChangeWorkspaceFolders(() => void watch()),
+    {
+      dispose: () => {
+        watchRun++;
+        watching?.dispose();
+        open?.panel.dispose();
+      },
+    },
   );
+  void watch();
 
   return {
     test: {
-      handleUri,
       launch,
       controller: () => open?.controller,
       panelsCreated: () => panelsCreated,
@@ -189,6 +186,7 @@ export function activate(context: vscode.ExtensionContext): DiffBossApi {
       overrideWorkspaceFolders: (folders) => {
         folderOverride = folders;
       },
+      watch,
       observe: (listener) => {
         observers.add(listener);
         return () => observers.delete(listener);

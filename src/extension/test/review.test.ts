@@ -1,6 +1,6 @@
 import * as assert from "node:assert";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
@@ -86,18 +86,18 @@ suite("diff-boss extension", () => {
     unobserve();
     api?.closePanel();
     api?.overrideWorkspaceFolders(undefined);
+    await api?.watch();
     for (const dir of repos.splice(0)) {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  test("the extension contributes nothing and activates on a link", async () => {
+  test("the extension contributes nothing and activates at startup", async () => {
     const ext = vscode.extensions.getExtension<DiffBossApi>(EXTENSION_ID);
     assert.ok(ext, "extension is installed in the test host");
     const pkg = ext.packageJSON as { contributes?: unknown; activationEvents: string[] };
     assert.strictEqual(pkg.contributes, undefined);
-    assert.deepStrictEqual(pkg.activationEvents, ["onUri"]);
-    assert.strictEqual(ext.isActive, false, "extension loads lazily");
+    assert.deepStrictEqual(pkg.activationEvents, ["onStartupFinished"]);
     api = (await ext.activate()).test;
     unobserve = api.observe((m) => seen.push(m));
   });
@@ -261,43 +261,41 @@ suite("diff-boss extension", () => {
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   });
 
-  test("a URI whose path is outside the workspace folders is refused", async () => {
-    const outside = realpathSync(mkdtempSync(join(tmpdir(), "diff-boss-outside-")));
-    mkdirSync(join(outside, "x"), { recursive: true });
-    try {
-      const before = api.panelsCreated();
-      const uri = vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(outside)}`);
-      await api.handleUri(uri);
-      assert.strictEqual(api.panelsCreated(), before);
-      assert.strictEqual(api.controller(), undefined);
-    } finally {
-      rmSync(outside, { recursive: true, force: true });
-    }
-  });
+  const resultOf = (dir: string) => join(dir, ".git", "diff-boss", "result.json");
 
-  test("a URI whose path is a workspace folder starts the review", async () => {
+  async function answered(dir: string): Promise<unknown> {
+    for (let i = 0; i < 100 && !existsSync(resultOf(dir)); i++) await new Promise((r) => setTimeout(r, 100));
+    return JSON.parse(readFileSync(resultOf(dir), "utf8"));
+  }
+
+  test("a path outside the workspace folders is refused", async () => {
     const dir = await newRepoInWorkspace();
-    const uri = vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(dir)}`);
-    await api.handleUri(uri);
-    const controller = api.controller();
-    assert.ok(controller);
-    await controller.idle();
-    assert.strictEqual(lastReview().stages.length, 2);
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "diff-boss-outside-")));
+    repos.push(outside);
+    api.overrideWorkspaceFolders([outside]);
+    const before = api.panelsCreated();
+    assert.strictEqual(await api.launch(dir), undefined);
+    assert.strictEqual(api.panelsCreated(), before);
   });
 
-  test("a URI path with +, %, & and spaces reaches the right repo", async () => {
+  test("a plan already waiting in a folder is reviewed", async () => {
     const dir = await newRepoInWorkspace("c++ 100% a&b");
-    // A clean decoy listed first: if `path` were ignored, the review would run here and fail.
-    const decoy = realpathSync(mkdtempSync(join(tmpdir(), "diff-boss-decoy-")));
-    repos.push(decoy);
-    git(decoy, "init", "-q");
-    api.overrideWorkspaceFolders([decoy, dir]);
-    const uri = vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(dir)}`);
-    await api.handleUri(uri);
-    const controller = api.controller();
-    assert.ok(controller, "the path was accepted");
-    await controller.idle();
-    assert.strictEqual(lastReview().stages.length, 2);
+    await api.watch();
+    assert.deepStrictEqual(await answered(dir), { ok: true, stages: 2 });
+  });
+
+  test("writing a plan opens the review, and writing it again rereads it", async () => {
+    const dir = makeRepo();
+    repos.push(dir);
+    api.overrideWorkspaceFolders([dir]);
+    await api.watch();
+
+    writePlan(dir, { stages: [{ header: "bad", files: {} }] });
+    assert.strictEqual(((await answered(dir)) as { ok: boolean }).ok, false);
+
+    rmSync(resultOf(dir));
+    writePlan(dir);
+    assert.deepStrictEqual(await answered(dir), { ok: true, stages: 2 });
   });
 
   test("a second launch reuses the open panel", async () => {
@@ -305,28 +303,7 @@ suite("diff-boss extension", () => {
     const first = await startReview(dir);
     const before = api.panelsCreated();
     const second = await api.launch(dir);
-    await api.handleUri(vscode.Uri.parse(`vscode://${EXTENSION_ID}/review`));
     assert.strictEqual(second, first);
-    assert.strictEqual(api.panelsCreated(), before);
-  });
-
-  test("the review link validates the plan file and reports the result", async () => {
-    const dir = await newRepoInWorkspace();
-    const result = join(dir, ".git", "diff-boss", "result.json");
-    writePlan(dir, { stages: [{ header: "bad", files: {} }] });
-    await api.handleUri(vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(dir)}`));
-    await api.controller()!.idle();
-    assert.strictEqual(JSON.parse(readFileSync(result, "utf8")).ok, false);
-
-    writePlan(dir);
-    await api.handleUri(vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(dir)}`));
-    await api.controller()!.idle();
-    assert.deepStrictEqual(JSON.parse(readFileSync(result, "utf8")), { ok: true, stages: 2 });
-  });
-
-  test("an unknown link is refused", async () => {
-    const before = api.panelsCreated();
-    await api.handleUri(vscode.Uri.parse(`vscode://${EXTENSION_ID}/prepare`));
     assert.strictEqual(api.panelsCreated(), before);
   });
 });
