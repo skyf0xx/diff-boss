@@ -12,6 +12,11 @@ export function readingLine(scrollY: number, viewport: number, pageHeight: numbe
   return scrollY + progress * viewport;
 }
 
+/** The scroll position that puts the reading line on `top`. */
+export function scrollFor(top: number, viewport: number, pageHeight: number): number {
+  return (top * Math.max(0, pageHeight - viewport)) / pageHeight;
+}
+
 /** The last stage that starts at or above the line, or the first one. */
 export function stageAt(line: number, tops: readonly number[]): number | undefined {
   if (tops.length === 0) return undefined;
@@ -26,8 +31,10 @@ export function successor(gone: string, before: readonly string[], after: readon
 }
 
 export const stageElementId = (id: string) => `stage-${id}`;
+export const hunkElementId = (id: string) => `hunk-${id}`;
 
 const LAYOUT_SCROLL_MS = 200;
+const GO_SCROLL_MS = 1000;
 
 /** Tracks which open stage is being read: the one scrolled to, or the one last clicked or focused. */
 export function useReadingStage(open: readonly string[]) {
@@ -77,5 +84,22 @@ export function useReadingStage(open: readonly string[]) {
     latest.current = { reading, open };
   });
 
-  return { reading, read };
+  /** Scrolls to a hunk, or to the folded line of a committed stage. */
+  const go = useCallback((stageId: string, hunkId: string) => {
+    const hunk = document.getElementById(hunkElementId(hunkId));
+    const el = hunk ?? document.getElementById(stageElementId(stageId));
+    if (!el) return;
+    if (hunk) {
+      heldUntil.current = performance.now() + GO_SCROLL_MS;
+      setReading(stageId);
+    }
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({
+      top: scrollFor(top, window.innerHeight, document.documentElement.scrollHeight),
+      behavior: still ? "auto" : "smooth",
+    });
+  }, []);
+
+  return { reading, read, go };
 }

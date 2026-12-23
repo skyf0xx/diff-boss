@@ -223,6 +223,58 @@ describe("reading", () => {
   });
 });
 
+describe("file rail", () => {
+  const rail = () => screen.getByRole("navigation", { name: "Files" });
+  const rows = () => within(rail()).getAllByRole("button");
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("lists the files and ticks each when its changes are committed", () => {
+    const s = state();
+    s.stages[1]!.hunks.push(hunk(4, { file: "src/file1.ts" }));
+    review(s);
+    expect(rows().map((r) => r.textContent)).toEqual(["file1.ts, 0 of 2 changes committed", "file2.ts", "file3.ts"]);
+    s.stages[0]!.committed = true;
+    review(s);
+    expect(rows().map((r) => r.textContent)).toEqual([
+      "file1.ts, 1 of 2 changes committed",
+      "✓file2.ts, committed",
+      "file3.ts",
+    ]);
+  });
+
+  it("marks new and deleted files", () => {
+    const s = state();
+    s.stages[0]!.hunks[0]!.status = "untracked";
+    s.stages[0]!.hunks[1]!.status = "deleted";
+    review(s);
+    expect(rows().map((r) => r.title)).toEqual(["src/file1.ts (new file)", "src/file2.ts (file deleted)", "src/file3.ts"]);
+    expect(within(rail()).getByText("file1.ts").className).toContain("rail-new");
+    expect(within(rail()).getByText("file2.ts").tagName).toBe("DEL");
+  });
+
+  it("scrolls to the file and marks its stage as read", async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    review();
+    await userEvent.click(within(rail()).getByRole("button", { name: "file3.ts" }));
+    expect(scrollTo).toHaveBeenCalled();
+    expect(screen.getAllByRole("region")[1]!.className).toContain("stage-reading");
+    expect(rows().map((r) => r.getAttribute("aria-current"))).toEqual(["false", "false", "true"]);
+  });
+
+  it("lists the commits when there is one file, and nothing when there is one commit", () => {
+    const s = state();
+    for (const st of s.stages) for (const h of st.hunks) h.file = "src/one.ts";
+    review(s);
+    expect(rail().textContent).toBe("one.tsValidate token idsAlign labels");
+    s.stages.pop();
+    review(s);
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+});
+
 describe("actions", () => {
   it("offers no Open file for a deleted file", () => {
     const s = state();

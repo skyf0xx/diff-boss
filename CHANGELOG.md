@@ -5,6 +5,7 @@
 - diff-boss watches for `plan.json` in the repositories open in each window. The `vscode://` link is gone, so a review can't land in the wrong window. The extension starts with the editor.
 - **Commit** stages and commits a stage in one click. Every change starts ticked; an unticked one stays in the working tree and the review. **Stage** and **Unstage** are gone. Stages can be committed in any order.
 - **Commit** is refused while something else is staged, and a failed commit unstages its changes.
+- The files of the review are listed on the left and ticked as their changes are committed. New files are named in green and deleted ones in red.
 - **Skip** is gone. The stage being read is highlighted as you scroll and the others are dimmed. Its left bar is green when it only adds, red when it only removes and blue for both.
 - New and deleted files are headed **New file** and **File deleted**. Deleted files have no **Open file**.
 - Backticked names in summaries show as code.

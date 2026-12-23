@@ -1,5 +1,6 @@
 import type { ReviewHunk } from "../../src/contract";
 import { DiffView } from "./DiffView";
+import { hunkElementId } from "./reading";
 
 export interface PendingDiscard {
   hunkId: string;
@@ -30,7 +31,7 @@ function withCode(text: string) {
 export function HunkCard({ hunk, disabled, included, pendingDiscard, ...on }: Props) {
   const confirming = pendingDiscard?.hunkId === hunk.id ? pendingDiscard : undefined;
   return (
-    <article className={included ? "card" : "card card-excluded"} aria-label={`Hunk ${hunk.number}: ${hunk.file}`}>
+    <article id={hunkElementId(hunk.id)} className={included ? "card" : "card card-excluded"} aria-label={`Hunk ${hunk.number}: ${hunk.file}`}>
       <label className="card-summary">
         <input
           type="checkbox"

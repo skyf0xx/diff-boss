@@ -39,6 +39,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 - Each stage shows its header, with its hunks below in plan order.
 - Each hunk card shows the file path, its summary when there is one, and the patch.
 - "Open file" opens the hunk's file at the hunk's first line.
+- A list of the files marks each one once all its changes are committed.
 - Scrolling highlights the stage being read and dims the others.
 
 ### F4. Commit and discard from the plan

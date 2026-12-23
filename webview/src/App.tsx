@@ -7,6 +7,7 @@ import {
   type ReviewState,
   type WebviewToHost,
 } from "../../src/contract";
+import { FileRail } from "./FileRail";
 import type { PendingDiscard } from "./HunkCard";
 import { useReadingStage } from "./reading";
 import { StageSection } from "./StageSection";
@@ -61,7 +62,7 @@ export function App({ api }: { api: VsCodeApi }) {
 
   const stages = view.kind === "review" ? view.state.stages : [];
   const open = stages.filter((s) => !s.committed);
-  const { reading, read } = useReadingStage(open.map((s) => s.id));
+  const { reading, read, go } = useReadingStage(open.map((s) => s.id));
 
   const rerun = () => post({ type: "rerun" });
   const include = (hunkId: string, included: boolean) =>
@@ -73,58 +74,61 @@ export function App({ api }: { api: VsCodeApi }) {
     });
 
   return (
-    <main className="app">
-      <h1>Review unstaged changes</h1>
-      {stale && (
-        <div className="banner" role="alert">
-          <span>{STALE_MESSAGE}</span>
-          <button type="button" onClick={rerun}>
-            Rerun review
-          </button>
-        </div>
-      )}
-      {view.kind === "loading" && <p role="status">Collecting changes…</p>}
-      {view.kind === "failed" && (
-        <section className="failed" aria-label="Plan failed">
-          <p>The plan could not be validated.</p>
-          <ul className="problems">
-            {formatProblems(view.problems).map((line, i) => (
-              <li key={i}>
-                <code>{line}</code>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={rerun}>
-            Rerun review
-          </button>
-        </section>
-      )}
-      {stages.map((stage, i) => (
-        <StageSection
-          key={stage.id}
-          stage={stage}
-          position={i + 1}
-          focus={reading === undefined ? undefined : reading === stage.id ? "reading" : "dimmed"}
-          disabled={stale}
-          committing={committing === stage.id}
-          excluded={excluded}
-          pendingDiscard={discard}
-          onRead={() => read(stage.id)}
-          onInclude={include}
-          onRequestDiscard={(hunkId) => post({ type: "requestDiscard", hunkId })}
-          onConfirmDiscard={(hunkId) => {
-            setDiscard(undefined);
-            post({ type: "confirmDiscard", hunkId });
-          }}
-          onCancelDiscard={() => setDiscard(undefined)}
-          onOpenFile={(hunkId) => post({ type: "openFile", hunkId })}
-          onCommit={(message, hunkIds) => {
-            setCommitting(stage.id);
-            post({ type: "commit", stageId: stage.id, message, hunkIds });
-          }}
-        />
-      ))}
-      {view.kind === "review" && open.length === 0 && <p role="status">Nothing left to review.</p>}
-    </main>
+    <div className="app">
+      <FileRail stages={stages} reading={reading} onGo={go} />
+      <main className="review">
+        <h1>Review unstaged changes</h1>
+        {stale && (
+          <div className="banner" role="alert">
+            <span>{STALE_MESSAGE}</span>
+            <button type="button" onClick={rerun}>
+              Rerun review
+            </button>
+          </div>
+        )}
+        {view.kind === "loading" && <p role="status">Collecting changes…</p>}
+        {view.kind === "failed" && (
+          <section className="failed" aria-label="Plan failed">
+            <p>The plan could not be validated.</p>
+            <ul className="problems">
+              {formatProblems(view.problems).map((line, i) => (
+                <li key={i}>
+                  <code>{line}</code>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={rerun}>
+              Rerun review
+            </button>
+          </section>
+        )}
+        {stages.map((stage, i) => (
+          <StageSection
+            key={stage.id}
+            stage={stage}
+            position={i + 1}
+            focus={reading === undefined ? undefined : reading === stage.id ? "reading" : "dimmed"}
+            disabled={stale}
+            committing={committing === stage.id}
+            excluded={excluded}
+            pendingDiscard={discard}
+            onRead={() => read(stage.id)}
+            onInclude={include}
+            onRequestDiscard={(hunkId) => post({ type: "requestDiscard", hunkId })}
+            onConfirmDiscard={(hunkId) => {
+              setDiscard(undefined);
+              post({ type: "confirmDiscard", hunkId });
+            }}
+            onCancelDiscard={() => setDiscard(undefined)}
+            onOpenFile={(hunkId) => post({ type: "openFile", hunkId })}
+            onCommit={(message, hunkIds) => {
+              setCommitting(stage.id);
+              post({ type: "commit", stageId: stage.id, message, hunkIds });
+            }}
+          />
+        ))}
+        {view.kind === "review" && open.length === 0 && <p role="status">Nothing left to review.</p>}
+      </main>
+    </div>
   );
 }

@@ -6,7 +6,29 @@ body {
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size);
 }
-.app { max-width: 60rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
+.app { display: flex; justify-content: center; gap: 1rem; padding: 0 1.5rem; }
+.review { flex: 1; min-width: 0; max-width: 60rem; padding: 1rem 0 3rem; }
+.rail { position: sticky; top: 0; flex: none; box-sizing: border-box; width: 13rem; max-height: 100vh; padding: 4.2rem 0 1rem; overflow-y: auto; }
+@media (max-width: 44rem) { .rail { display: none; } }
+.rail ul { list-style: none; margin: 0; padding: 0; }
+.rail-file { margin: 0 0 0.4rem 0.5rem; font-family: var(--vscode-editor-font-family); overflow-wrap: anywhere; }
+button.rail-row {
+  display: flex; gap: 0.5rem; align-items: baseline; width: 100%; padding: 0.3rem 0.5rem; text-align: left;
+  color: var(--vscode-foreground); background: transparent; border: 1px solid transparent; border-radius: 4px;
+}
+button.rail-row:hover:not(:disabled) { background: var(--vscode-list-hoverBackground, transparent); }
+button.rail-row[aria-current="true"] { background: var(--vscode-list-inactiveSelectionBackground, transparent); border-color: var(--vscode-contrastActiveBorder, transparent); }
+button.rail-done { color: var(--vscode-descriptionForeground); }
+.rail-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rail-name.mono { font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
+button.rail-row:not(.rail-done) .rail-new { color: var(--vscode-gitDecoration-untrackedResourceForeground, #73c991); }
+button.rail-row:not(.rail-done) .rail-deleted { color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39); }
+.rail-mark { flex: none; box-sizing: border-box; width: 0.6rem; height: 0.6rem; border: 1.5px solid var(--vscode-descriptionForeground); border-radius: 50%; }
+.rail-now .rail-mark { background: var(--vscode-focusBorder); border-color: var(--vscode-focusBorder); }
+.rail-done .rail-mark { height: auto; border: 0; color: var(--vscode-testing-iconPassed, inherit); font-weight: 700; line-height: 1; }
+.rail-pips { display: inline-flex; flex: none; gap: 3px; align-items: center; color: var(--vscode-descriptionForeground); font-size: 0.85em; }
+.pip { box-sizing: border-box; width: 6px; height: 6px; border: 1px solid var(--vscode-descriptionForeground); border-radius: 50%; }
+.pip-done { background: var(--vscode-testing-iconPassed, currentColor); border-color: transparent; }
 h1 { font-size: 1.4em; font-weight: 600; }
 .stage { margin: 0 0 2.25rem; padding-left: 1rem; border-left: 3px solid transparent; transition: opacity 150ms, border-color 150ms; }
 .stage-added { --kind: var(--vscode-editorGutter-addedBackground, #2ea043); }

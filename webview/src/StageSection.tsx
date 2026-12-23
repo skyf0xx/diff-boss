@@ -42,7 +42,7 @@ export function StageSection({
   const label = `Stage ${position}: ${stage.header}`;
   if (stage.committed) {
     return (
-      <section className="stage stage-done" aria-label={label}>
+      <section id={stageElementId(stage.id)} className="stage stage-done" aria-label={label}>
         <span className="done-mark" aria-hidden="true">✓</span>
         <code>{stage.commitMessage}</code>
         <span>Committed</span>

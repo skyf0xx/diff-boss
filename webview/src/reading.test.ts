@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readingLine, stageAt, successor } from "./reading";
+import { readingLine, scrollFor, stageAt, successor } from "./reading";
 
 describe("readingLine", () => {
   it("runs from the top of the page to the bottom", () => {
@@ -13,6 +13,15 @@ describe("readingLine", () => {
   });
   it("is undefined when the page does not scroll", () => {
     expect(readingLine(0, 500, 500)).toBeUndefined();
+  });
+});
+
+describe("scrollFor", () => {
+  it("puts the reading line on the position", () => {
+    for (const top of [0, 300, 1999]) expect(readingLine(scrollFor(top, 500, 2000), 500, 2000)).toBeCloseTo(top);
+  });
+  it("stays at the top of a page that does not scroll", () => {
+    expect(scrollFor(300, 500, 500)).toBe(0);
   });
 });
 
