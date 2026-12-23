@@ -3,7 +3,8 @@
 ## Unreleased
 
 - diff-boss watches for `plan.json` in the repositories open in each window. The `vscode://` link is gone, so a review can't land in the wrong window. The extension starts with the editor.
-- **Commit** needs a staged hunk in its stage, and is blocked while another stage has staged hunks. A skipped stage with staged hunks can be committed.
+- **Commit** needs a staged hunk in its stage, and is blocked while another stage has staged hunks. Stages can be committed in any order.
+- **Skip** is gone. The stage being read is highlighted as you scroll and the others are dimmed.
 - New and deleted files are headed **New file** and **File deleted**. Deleted files have no **Open file**.
 - Backticked names in summaries show as code.
 - Buttons read **Stage** and **Commit**.

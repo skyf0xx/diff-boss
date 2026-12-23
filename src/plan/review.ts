@@ -17,7 +17,6 @@ export function buildReviewState(
   const grades = new Map(warnings.map((w) => [w.hunkId, w.grade]));
   let counter = 0;
   return {
-    currentStage: 0,
     stages: stages.map((stage) => {
       const reviewHunks: ReviewHunk[] = stage.hunks.map((ph) => {
         const hunk = byId.get(ph.id);

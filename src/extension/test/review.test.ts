@@ -117,7 +117,6 @@ suite("diff-boss extension", () => {
       ["a.txt", "b.txt"],
     );
     assert.strictEqual(state.stages[0]!.hunks[0]!.summary, "One line in the first file changed.");
-    assert.strictEqual(state.currentStage, 0);
   });
 
   test("a hard-to-read summary is accepted and carries its reading grade", async () => {
@@ -162,20 +161,11 @@ suite("diff-boss extension", () => {
     assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "2");
     const state = lastReview();
     assert.strictEqual(state.stages[0]!.committed, true);
-    assert.strictEqual(state.currentStage, 1);
 
     // The second hunk still stages from its stored patch after the index moved.
     const second = state.stages[1]!.hunks[0]!;
     await controller.handleMessage({ type: "stageHunk", hunkId: second.id });
     assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), second.file);
-  });
-
-  test("skip moves to the next stage without committing", async () => {
-    const dir = await newRepoInWorkspace();
-    const controller = await startReview(dir);
-    await controller.handleMessage({ type: "skip", stageIndex: 0 });
-    assert.strictEqual(lastReview().currentStage, 1);
-    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "1");
   });
 
   test("discard asks first and reverts after confirm", async () => {

@@ -8,9 +8,12 @@ body {
 }
 .app { max-width: 60rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
 h1 { font-size: 1.4em; font-weight: 600; }
-.stage { margin: 1.5rem 0; padding-left: 0.75rem; border-left: 3px solid transparent; }
-.stage-current { border-left-color: var(--vscode-focusBorder); }
+.stage { margin: 1.5rem 0; padding-left: 0.75rem; border-left: 3px solid transparent; transition: opacity 150ms, border-color 150ms; }
 .stage-done { opacity: 0.7; border-left-color: var(--vscode-testing-iconPassed, var(--vscode-focusBorder)); }
+.stage-reading { opacity: 1; border-left-color: var(--vscode-focusBorder); }
+.stage-dimmed { opacity: 0.45; }
+.vscode-high-contrast .stage { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .stage { transition: none; } }
 .stage-header { display: flex; gap: 0.75rem; align-items: center; font-size: 1.1em; margin: 0 0 0.75rem; }
 .stage-header code { font-family: var(--vscode-editor-font-family); }
 .badge {

@@ -28,7 +28,6 @@ export type ReviewStage = z.infer<typeof ReviewStageSchema>;
 
 export const ReviewStateSchema = z.object({
   stages: z.array(ReviewStageSchema),
-  currentStage: z.number().int().min(0),
 });
 export type ReviewState = z.infer<typeof ReviewStateSchema>;
 
@@ -54,7 +53,6 @@ export const WebviewToHostSchema = z.discriminatedUnion("type", [
     stageIndex: z.number().int().min(0),
     message: z.string(),
   }),
-  z.object({ type: z.literal("skip"), stageIndex: z.number().int().min(0) }),
   /** Collects the hunks again and rereads the plan. */
   z.object({ type: z.literal("rerun") }),
 ]);

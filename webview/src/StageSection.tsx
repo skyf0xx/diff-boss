@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { ReviewStage } from "../../src/contract";
 import { HunkCard, type PendingDiscard } from "./HunkCard";
+import { stageId } from "./reading";
 
 interface Props {
   stage: ReviewStage;
   index: number;
-  current: boolean;
+  /** Undefined when no stage is singled out. */
+  focus: "reading" | "dimmed" | undefined;
   disabled: boolean;
   /** Another stage with staged hunks, which would end up in this stage's commit. */
   blockedBy: number | undefined;
@@ -17,19 +19,26 @@ interface Props {
   onCancelDiscard(): void;
   onOpenFile(id: string): void;
   onCommit(index: number, message: string): void;
-  onSkip(index: number): void;
+  onRead(): void;
+  onReveal(index: number): void;
 }
 
-export function StageSection({ stage, index, current, disabled, blockedBy, onCommit, onSkip, ...card }: Props) {
+export function StageSection({ stage, index, focus, disabled, blockedBy, onCommit, onRead, onReveal, ...card }: Props) {
   const [message, setMessage] = useState(stage.commitMessage);
   const fieldId = `commit-message-${index}`;
   const hasStaged = stage.hunks.some((h) => h.staged);
-  const committable = current || hasStaged;
-  const cls = ["stage", current ? "stage-current" : "", stage.committed ? "stage-done" : ""]
+  const cls = ["stage", focus ? `stage-${focus}` : "", stage.committed ? "stage-done" : ""]
     .filter(Boolean)
     .join(" ");
   return (
-    <section id={`stage-${index}`} className={cls} aria-label={`Stage ${index + 1}: ${stage.header}`} aria-current={current ? "step" : undefined}>
+    <section
+      id={stageId(index)}
+      className={cls}
+      aria-label={`Stage ${index + 1}: ${stage.header}`}
+      aria-current={focus === "reading" ? "step" : undefined}
+      onPointerDown={onRead}
+      onFocus={onRead}
+    >
       <h2 className="stage-header">
         <code>{stage.header}</code>
         {stage.committed && <span className="badge">✓ Committed</span>}
@@ -47,13 +56,13 @@ export function StageSection({ stage, index, current, disabled, blockedBy, onCom
             disabled={disabled}
             onChange={(e) => setMessage(e.target.value)}
           />
-          {committable && blockedBy !== undefined && (
+          {hasStaged && blockedBy !== undefined && (
             <p className="blocked">
               Commit or unstage the{" "}
               <button
                 type="button"
                 className="inline-link"
-                onClick={() => document.getElementById(`stage-${blockedBy}`)?.scrollIntoView({ behavior: "smooth" })}
+                onClick={() => onReveal(blockedBy)}
               >
                 currently staged
               </button>{" "}
@@ -67,14 +76,6 @@ export function StageSection({ stage, index, current, disabled, blockedBy, onCom
               onClick={() => onCommit(index, message)}
             >
               Commit
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={disabled || !current}
-              onClick={() => onSkip(index)}
-            >
-              Skip
             </button>
           </div>
         </div>

@@ -70,7 +70,6 @@ describe("messages", () => {
   const review = {
     type: "review",
     state: {
-      currentStage: 0,
       stages: [
         {
           header: "feat: x",
@@ -111,7 +110,6 @@ describe("messages", () => {
       { type: "confirmDiscard", hunkId: "a" },
       { type: "openFile", hunkId: "a" },
       { type: "commit", stageIndex: 0, message: "feat: x" },
-      { type: "skip", stageIndex: 0 },
       { type: "rerun" },
     ]) {
       expect(WebviewToHostSchema.safeParse(m).success).toBe(true);
@@ -126,7 +124,7 @@ describe("readability warnings", () => {
     expect(ReadabilityWarningSchema.parse({ hunkId: "a1", grade: 8.9 })).toEqual({ hunkId: "a1", grade: 8.9 });
     expect(ReadabilityWarningSchema.safeParse({ hunkId: "a1" }).success).toBe(false);
     const hunk = { id: "a1", number: 1, file: "a.ts", status: "modified", patch: "p", summary: "S.", staged: false };
-    const state = (h: object) => ({ currentStage: 0, stages: [{ header: "h", commitMessage: "h", committed: false, hunks: [h] }] });
+    const state = (h: object) => ({ stages: [{ header: "h", commitMessage: "h", committed: false, hunks: [h] }] });
     expect(ReviewStateSchema.safeParse(state(hunk)).success).toBe(true);
     expect(ReviewStateSchema.parse(state({ ...hunk, readabilityGrade: 8.9 })).stages[0]!.hunks[0]!.readabilityGrade).toBe(8.9);
     expect(ReviewStateSchema.safeParse(state({ ...hunk, readabilityGrade: "high" })).success).toBe(false);

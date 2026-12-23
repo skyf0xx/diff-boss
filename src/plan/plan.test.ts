@@ -140,7 +140,6 @@ describe("review state", () => {
       input.hunks,
       [{ hunkId: "a1", grade: 9.2 }],
     );
-    expect(state.currentStage).toBe(0);
     expect(state.stages.map((s) => [s.header, s.commitMessage, s.hunks.map((h) => [h.number, h.file, h.summary, h.readabilityGrade])])).toEqual([
       ["feat: x", "feat: x", [[1, "b.ts", "B.", undefined]]],
       ["fix: y", "fix: y", [[2, "a.ts", "", 9.2]]],

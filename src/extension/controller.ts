@@ -91,8 +91,6 @@ export class ReviewController {
         return this.enqueueAction(() => this.openFile(msg.hunkId));
       case "commit":
         return this.enqueueAction(() => this.commit(msg.stageIndex, msg.message));
-      case "skip":
-        return this.enqueueAction(async () => this.skip(msg.stageIndex));
     }
   }
 
@@ -241,8 +239,7 @@ export class ReviewController {
     const state = this.state;
     const stage = state?.stages[stageIndex];
     if (!state || !stage || this.stale) return;
-    const current = stageIndex === state.currentStage;
-    if (stage.committed || (!current && !stage.hunks.some((h) => h.staged))) return;
+    if (stage.committed || !stage.hunks.some((h) => h.staged)) return;
     if (state.stages.some((s) => s !== stage && !s.committed && s.hunks.some((h) => h.staged))) {
       this.deps.host.showError("diff-boss: commit or unstage the other stage's staged hunks first");
       return;
@@ -250,19 +247,6 @@ export class ReviewController {
     await this.deps.git.commit(message);
     stage.committed = true;
     stage.commitMessage = message;
-    if (current) {
-      do state.currentStage++;
-      while (state.stages[state.currentStage]?.committed);
-    }
-    this.emitState();
-  }
-
-  private skip(stageIndex: number): void {
-    const state = this.state;
-    const stage = state?.stages[stageIndex];
-    if (!state || !stage || this.stale) return;
-    if (stageIndex !== state.currentStage || stage.committed) return;
-    state.currentStage = Math.min(stageIndex + 1, state.stages.length);
     this.emitState();
   }
 }

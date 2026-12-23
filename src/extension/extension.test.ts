@@ -204,47 +204,47 @@ describe("ReviewController", () => {
     expect(git.discard).toHaveBeenCalledTimes(1);
   });
 
-  it("commit uses the edited message and advances; skip advances", async () => {
+  it("commits any stage with staged hunks, with the edited message", async () => {
     const { controller, git, posted } = setup();
     await controller.start();
-    await controller.handleMessage({ type: "commit", stageIndex: 0, message: "feat(a): edited" });
-    expect(git.commit).toHaveBeenCalledWith("feat(a): edited");
-    const after = posted.at(-1);
-    expect(after).toMatchObject({ type: "review", state: { currentStage: 1 } });
-    await controller.handleMessage({ type: "skip", stageIndex: 1 });
-    expect(posted.at(-1)).toMatchObject({ state: { currentStage: 2 } });
+    await controller.handleMessage({ type: "stageHunk", hunkId: "h2" });
+    await controller.handleMessage({ type: "commit", stageIndex: 1, message: "fix(b): edited" });
+    expect(git.commit).toHaveBeenCalledWith("fix(b): edited");
+    expect(posted.at(-1)).toMatchObject({
+      type: "review",
+      state: { stages: [{ committed: false }, { committed: true, commitMessage: "fix(b): edited" }] },
+    });
   });
 
   describe("host-side guards", () => {
-    it("ignores commit and skip for a stage that is not current", async () => {
+    it("ignores a commit of a stage with nothing staged", async () => {
       const { controller, git, posted } = setup();
       await controller.start();
       const n = posted.length;
-      await controller.handleMessage({ type: "commit", stageIndex: 1, message: "m" });
-      await controller.handleMessage({ type: "skip", stageIndex: 1 });
+      await controller.handleMessage({ type: "commit", stageIndex: 0, message: "m" });
       expect(git.commit).not.toHaveBeenCalled();
       expect(posted.length).toBe(n);
     });
 
-    it("commits a skipped stage with staged hunks, and refuses other stages while they are staged", async () => {
-      const { controller, git, host, posted } = setup();
+    it("refuses a commit while another stage has staged hunks", async () => {
+      const { controller, git, host } = setup();
       await controller.start();
       await controller.handleMessage({ type: "stageHunk", hunkId: "h1" });
-      await controller.handleMessage({ type: "skip", stageIndex: 0 });
+      await controller.handleMessage({ type: "stageHunk", hunkId: "h2" });
       await controller.handleMessage({ type: "commit", stageIndex: 1, message: "second" });
       expect(git.commit).not.toHaveBeenCalled();
       expect(host.showError).toHaveBeenCalledWith("diff-boss: commit or unstage the other stage's staged hunks first");
-      await controller.handleMessage({ type: "commit", stageIndex: 0, message: "first" });
-      expect(git.commit).toHaveBeenCalledWith("first");
-      expect(posted.at(-1)).toMatchObject({ state: { currentStage: 1 } });
+      await controller.handleMessage({ type: "unstageHunk", hunkId: "h1" });
+      await controller.handleMessage({ type: "commit", stageIndex: 1, message: "second" });
+      expect(git.commit).toHaveBeenCalledWith("second");
     });
 
     it("ignores a second commit of an already committed stage", async () => {
       const { controller, git } = setup();
       await controller.start();
+      await controller.handleMessage({ type: "stageHunk", hunkId: "h1" });
       await controller.handleMessage({ type: "commit", stageIndex: 0, message: "m" });
       await controller.handleMessage({ type: "commit", stageIndex: 0, message: "again" });
-      await controller.handleMessage({ type: "skip", stageIndex: 0 });
       expect(git.commit).toHaveBeenCalledTimes(1);
     });
 
@@ -315,6 +315,7 @@ describe("ReviewController", () => {
   it("keeps the review and shows an error when a git action throws", async () => {
     const { controller, git, host, posted } = setup();
     await controller.start();
+    await controller.handleMessage({ type: "stageHunk", hunkId: "h1" });
     vi.mocked(git.commit).mockRejectedValue(new GitCommandError("x", [], 1, "nothing to commit"));
     await controller.handleMessage({ type: "commit", stageIndex: 0, message: "m" });
     expect(host.showError).toHaveBeenCalledWith("diff-boss: Git failed: nothing to commit");

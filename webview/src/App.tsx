@@ -8,6 +8,7 @@ import {
   type WebviewToHost,
 } from "../../src/contract";
 import type { PendingDiscard } from "./HunkCard";
+import { useReadingStage } from "./reading";
 import { StageSection } from "./StageSection";
 import type { VsCodeApi } from "./vscode";
 
@@ -54,6 +55,8 @@ export function App({ api }: { api: VsCodeApi }) {
     return () => window.removeEventListener("message", onMessage);
   }, [api]);
 
+  const { reading, read, reveal } = useReadingStage(view.kind === "review" ? view.state.stages.length : 0);
+
   const rerun = () => post({ type: "rerun" });
   const stagedStages =
     view.kind === "review"
@@ -93,7 +96,9 @@ export function App({ api }: { api: VsCodeApi }) {
             key={`${i}:${stage.header}:${stage.commitMessage}`}
             stage={stage}
             index={i}
-            current={i === view.state.currentStage}
+            focus={reading === undefined ? undefined : reading === i ? "reading" : "dimmed"}
+            onRead={() => read(i)}
+            onReveal={reveal}
             disabled={stale}
             blockedBy={stagedStages.find((other) => other !== i)}
             pendingDiscard={discard}
@@ -107,7 +112,6 @@ export function App({ api }: { api: VsCodeApi }) {
             onCancelDiscard={() => setDiscard(undefined)}
             onOpenFile={(hunkId) => post({ type: "openFile", hunkId })}
             onCommit={(stageIndex, message) => post({ type: "commit", stageIndex, message })}
-            onSkip={(stageIndex) => post({ type: "skip", stageIndex })}
           />
         ))}
     </main>

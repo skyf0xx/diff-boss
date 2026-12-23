@@ -30,7 +30,6 @@ function hunk(n: number, over: Record<string, unknown> = {}) {
 
 function state(over: Partial<ReviewState> = {}): ReviewState {
   return {
-    currentStage: 0,
     stages: [
       {
         header: "feat(balance): validate token ids",
@@ -167,17 +166,55 @@ describe("review state", () => {
     expect(within(c2).queryByRole("button", { name: "Stage" })).toBeNull();
   });
 
-  it("highlights the current stage and marks committed ones done", () => {
-    const s = state({ currentStage: 1 });
+  it("marks committed stages done", () => {
+    const s = state();
     s.stages[0].committed = true;
     review(s);
     const stages = screen.getAllByRole("region");
     expect(stages[0].className).toContain("stage-done");
     expect(stages[0].textContent).toContain("✓ Committed");
-    expect(stages[1].className).toContain("stage-current");
-    expect(stages[1].getAttribute("aria-current")).toBe("step");
     expect(within(card(1)).getByRole("button", { name: "Stage" }).hasAttribute("disabled")).toBe(true);
     expect(within(stages[0]!).queryByRole("button", { name: "Commit" })).toBeNull();
+  });
+});
+
+describe("reading", () => {
+  const stages = () => screen.getAllByRole("region");
+
+  function layOut(scrollY: number) {
+    vi.stubGlobal("innerHeight", 500);
+    vi.stubGlobal("scrollY", scrollY);
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(2000);
+    stages().forEach((el, i) => {
+      el.getBoundingClientRect = () => ({ top: 100 + i * 900 - scrollY }) as DOMRect;
+    });
+    fireEvent.scroll(window);
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("dims nothing while the page fits", () => {
+    review();
+    for (const s of stages()) expect(s.className).toBe("stage");
+  });
+
+  it("highlights the stage scrolled to and dims the others", () => {
+    review();
+    layOut(0);
+    expect(stages().map((s) => s.className)).toEqual(["stage stage-reading", "stage stage-dimmed"]);
+    layOut(1500);
+    expect(stages().map((s) => s.className)).toEqual(["stage stage-dimmed", "stage stage-reading"]);
+    expect(stages()[1]!.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("highlights a stage that is clicked, and keeps it when the state updates", async () => {
+    review();
+    layOut(0);
+    await userEvent.click(within(card(3)).getByRole("button", { name: "Stage" }));
+    review();
+    expect(stages()[1]!.className).toContain("stage-reading");
   });
 });
 
@@ -211,16 +248,15 @@ describe("actions", () => {
     expect(sent.at(-1)).toEqual({ type: "commit", stageIndex: 0, message: "feat: edited" });
   });
 
-  it("disables commit, not skip, until a hunk of the stage is staged", () => {
+  it("disables commit until a hunk of the stage is staged", () => {
     const s = state();
     s.stages[0]!.hunks = [hunk(1), hunk(2)];
     review(s);
     expect(commitButton(0).hasAttribute("disabled")).toBe(true);
-    expect(screen.getAllByRole("button", { name: "Skip" })[0]!.hasAttribute("disabled")).toBe(false);
   });
 
   it("blocks commit while another stage has staged hunks, and links to it", async () => {
-    const s = state({ currentStage: 1 });
+    const s = state();
     s.stages[1]!.hunks = [hunk(3, { staged: true })];
     review(s);
     const [first, second] = screen.getAllByRole("region") as [HTMLElement, HTMLElement];
@@ -229,20 +265,10 @@ describe("actions", () => {
     first.scrollIntoView = scroll;
     await userEvent.click(within(second).getByRole("button", { name: "currently staged" }));
     expect(scroll).toHaveBeenCalled();
+    expect(first.className).toContain("stage-reading");
+    expect(second.className).toContain("stage-dimmed");
   });
 
-  it("lets a skipped stage with staged hunks be committed", async () => {
-    review(state({ currentStage: 1 }));
-    await userEvent.click(commitButton(0));
-    expect(sent.at(-1)).toMatchObject({ type: "commit", stageIndex: 0 });
-  });
-
-  it("skips the current stage and disables commit and skip elsewhere", async () => {
-    review();
-    await userEvent.click(screen.getAllByRole("button", { name: "Skip" })[0]);
-    expect(sent.at(-1)).toEqual({ type: "skip", stageIndex: 0 });
-    expect(commitButton(1).hasAttribute("disabled")).toBe(true);
-  });
 });
 
 describe("discard", () => {
@@ -273,7 +299,7 @@ describe("stale", () => {
     review();
     host({ type: "stale" });
     expect(screen.getByRole("alert").textContent).toContain("Files changed since this plan was made");
-    for (const name of ["Stage", "Discard", "Unstage", "Open file ↗", "Commit", "Skip"]) {
+    for (const name of ["Stage", "Discard", "Unstage", "Open file ↗", "Commit"]) {
       for (const b of screen.getAllByRole("button", { name })) {
         expect(b.hasAttribute("disabled")).toBe(true);
       }
