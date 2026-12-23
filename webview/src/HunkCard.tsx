@@ -17,6 +17,16 @@ interface Props {
   onOpenFile(id: string): void;
 }
 
+const FILE_HEADINGS: Partial<Record<ReviewHunk["status"], string>> = {
+  deleted: "File deleted",
+  added: "New file",
+  untracked: "New file",
+};
+
+function withCode(text: string) {
+  return text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
+}
+
 export function HunkCard({ hunk, disabled, pendingDiscard, ...on }: Props) {
   const confirming = pendingDiscard?.hunkId === hunk.id ? pendingDiscard : undefined;
   return (
@@ -24,15 +34,15 @@ export function HunkCard({ hunk, disabled, pendingDiscard, ...on }: Props) {
       <header className="card-header">
         <span className="card-number">{hunk.number}</span>
         <span className="card-file">{hunk.file}</span>
-        <span className="card-status">{hunk.status}</span>
+        {hunk.status === "renamed" && <span className="card-status">{hunk.status}</span>}
       </header>
-      {hunk.summary && <p className="card-summary">{hunk.summary}</p>}
+      {hunk.summary && <p className="card-summary">{withCode(hunk.summary)}</p>}
       {hunk.readabilityGrade !== undefined && (
         <p className="readability" title="Reading grade above 8. The summary may use long or uncommon words.">
           Hard to read · grade {hunk.readabilityGrade.toFixed(1)}
         </p>
       )}
-      <DiffView patch={hunk.patch} file={hunk.file} />
+      <DiffView patch={hunk.patch} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} />
       <div className="actions">
         {hunk.staged ? (
           <>
@@ -44,7 +54,7 @@ export function HunkCard({ hunk, disabled, pendingDiscard, ...on }: Props) {
         ) : (
           <>
             <button type="button" disabled={disabled} onClick={() => on.onStage(hunk.id)}>
-              Stage hunk
+              Stage
             </button>
             <button
               type="button"
@@ -56,14 +66,16 @@ export function HunkCard({ hunk, disabled, pendingDiscard, ...on }: Props) {
             </button>
           </>
         )}
-        <button
-          type="button"
-          className="link"
-          disabled={disabled}
-          onClick={() => on.onOpenFile(hunk.id)}
-        >
-          Open file ↗
-        </button>
+        {hunk.status !== "deleted" && (
+          <button
+            type="button"
+            className="link"
+            disabled={disabled}
+            onClick={() => on.onOpenFile(hunk.id)}
+          >
+            Open file ↗
+          </button>
+        )}
       </div>
       {confirming && (
         <div className="confirm" role="alertdialog" aria-label={`Confirm discard of hunk ${hunk.number}`}>

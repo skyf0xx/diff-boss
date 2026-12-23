@@ -43,7 +43,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 ### F4. Stage, discard and commit from the plan
 
 **Consequences (testable)**
-- "Stage hunk" adds exactly that hunk to the index, and its card then shows "Staged" with an "Unstage" action.
+- "Stage" adds exactly that hunk to the index, and its card then shows "Staged" with an "Unstage" action.
 - "Unstage" removes exactly that hunk from the index.
 - "Discard" removes that hunk's change from the working tree after the developer confirms.
 - The stage's commit message is pre-filled with its header and can be edited. "Commit" creates one commit from what is staged.

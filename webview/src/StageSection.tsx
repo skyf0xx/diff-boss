@@ -2,10 +2,6 @@ import { useState } from "react";
 import type { ReviewStage } from "../../src/contract";
 import { HunkCard, type PendingDiscard } from "./HunkCard";
 
-export function commitType(header: string): string | undefined {
-  return /^([a-z]+)[(!:]/i.exec(header)?.[1];
-}
-
 interface Props {
   stage: ReviewStage;
   index: number;
@@ -24,7 +20,6 @@ interface Props {
 
 export function StageSection({ stage, index, current, disabled, onCommit, onSkip, ...card }: Props) {
   const [message, setMessage] = useState(stage.commitMessage);
-  const type = commitType(stage.header);
   const fieldId = `commit-message-${index}`;
   const cls = ["stage", current ? "stage-current" : "", stage.committed ? "stage-done" : ""]
     .filter(Boolean)
@@ -34,7 +29,6 @@ export function StageSection({ stage, index, current, disabled, onCommit, onSkip
       <h2 className="stage-header">
         <code>{stage.header}</code>
         {stage.committed && <span className="badge">✓ Committed</span>}
-        {current && !stage.committed && <span className="badge">Current</span>}
       </h2>
       {stage.hunks.map((hunk) => (
         <HunkCard key={hunk.id} hunk={hunk} disabled={disabled || stage.committed} {...card} />
@@ -55,7 +49,7 @@ export function StageSection({ stage, index, current, disabled, onCommit, onSkip
               disabled={disabled || !current}
               onClick={() => onCommit(index, message)}
             >
-              {type ? `Commit ${type}` : "Commit"}
+              Commit
             </button>
             <button
               type="button"

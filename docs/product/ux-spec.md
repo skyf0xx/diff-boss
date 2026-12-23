@@ -10,7 +10,7 @@ Source: `Review view (stages).pdf`.
   - the file path, for example `src/balance/validation.ts`,
   - the summary sentence, when the plan gives one,
   - the hunk header and the patch, with added and removed lines,
-  - actions: **Stage hunk** and **Discard**, or **✓ Staged** and **Unstage** once staged, plus **Open file ↗**.
+  - actions: **Stage** and **Discard**, or **✓ Staged** and **Unstage** once staged, plus **Open file ↗** unless the file is deleted. **New file** or **File deleted** heads the patch of a whole-file change, in place of the line number.
 - Each stage ends with a **Commit message** field and **Commit \<type\>** and **Skip** buttons.
 
 ## Flow

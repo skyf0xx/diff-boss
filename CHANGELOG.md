@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New and deleted files are headed **New file** and **File deleted**. Deleted files have no **Open file**.
+- Backticked names in summaries show as code.
+- Buttons read **Stage** and **Commit**.
+
 ## 0.2.0
 
 - The agent session is the only planner. The Claude Agent SDK provider, its settings and the `diffBoss.review` command are gone; the extension activates only on its URI.

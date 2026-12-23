@@ -133,7 +133,14 @@ function code(text: string, segments: Segment[] | undefined, changed?: [number, 
 
 const SR_LABEL: Record<Kind, string> = { added: "added: ", removed: "removed: ", context: "" };
 
-export function DiffView({ patch, file }: { patch: string; file: string }) {
+interface Props {
+  patch: string;
+  file: string;
+  /** Replaces the line number above the code, for a whole-file change. */
+  heading?: string;
+}
+
+export function DiffView({ patch, file, heading }: Props) {
   const rows = useMemo(() => diffRows(patch), [patch]);
   const segments = useMemo(() => rowSegments(rows, file), [rows, file]);
   return (
@@ -141,7 +148,7 @@ export function DiffView({ patch, file }: { patch: string; file: string }) {
       {rows.map((row, i) =>
         row.type === "header" ? (
           <div key={i} className="diff-hunk-header">
-            {row.line !== null && <span className="diff-hunk-line">Line {row.line}</span>}
+            {row.line !== null && <span className="diff-hunk-line">{heading ?? `Line ${row.line}`}</span>}
             {row.context && <span className="diff-hunk-context">{row.context}</span>}
           </div>
         ) : (

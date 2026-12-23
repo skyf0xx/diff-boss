@@ -48,8 +48,8 @@ The plan:
 
 ## The review view
 
-- Each stage shows its header, with its hunks below. Each card shows the file, its summary and the patch. A summary above reading grade 8 shows a **Hard to read** marker.
-- **Stage** and **Unstage** add or remove exactly that hunk from the index. **Discard** removes it from the working tree after you confirm. **Open file** opens the file at the hunk.
+- Each stage shows its header, with its hunks below. Each card shows the file, its summary and the patch; names in backticks show as code. A new or deleted file says so above its patch. A summary above reading grade 8 shows a **Hard to read** marker.
+- **Stage** and **Unstage** add or remove exactly that hunk from the index. **Discard** removes it from the working tree after you confirm. **Open file** opens the file at the hunk; a deleted file has no such button.
 - Each stage's commit message starts as its header and can be edited. **Commit** commits what is staged. **Skip** moves on without committing.
 - If a file changes after the plan was made, actions are refused and the view shows **Files changed since this plan was made** with **Rerun review**, which rereads the plan.
 
