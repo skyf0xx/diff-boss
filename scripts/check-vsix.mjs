@@ -52,6 +52,7 @@ const required = [
   'extension/package.json',
   'extension/dist/extension.js',
   'extension/dist/webview/index.html',
+  'extension/agent-skill/SKILL.md',
 ];
 for (const r of required) if (!names.has(r)) fail(`missing ${r}`);
 if (!zip.names.some((n) => /^extension\/dist\/webview\/assets\/[^/]+\.js$/.test(n))) {

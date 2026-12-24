@@ -1,6 +1,6 @@
 ---
 name: diff-boss
-description: Open this session's unstaged changes in diff-boss as reviewable conventional-commit stages, planned from this session's own context. Use when you finish a series of code changes in a git repository and would otherwise ask whether to commit them; open the review instead of asking. Also use when the user says "diff-boss this", "diff boss it", "run diff boss" or "open it in diff-boss". Don't use while work is unfinished, or when the user has told you to commit yourself or not to commit.
+description: Open this session's unstaged changes in diff-boss as reviewable conventional-commit stages, planned from this session's own context. Use when you finish a series of code changes in a git repository and would otherwise ask whether to commit them; open the review instead of asking. Also use when the user says "diff boss", "diff-boss this", "diff boss it", "run diff boss" or "open it in diff-boss". Don't use while work is unfinished, or when the user has told you to commit yourself or not to commit.
 ---
 
 Plan the changes from what you already know, then run the script once. Don't stage, commit or edit code.
