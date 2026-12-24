@@ -1,4 +1,5 @@
 body {
+  --glide: 260ms cubic-bezier(0.3, 0, 0.2, 1);
   margin: 0;
   padding: 0;
   color: var(--vscode-foreground);
@@ -7,7 +8,7 @@ body {
   font-size: var(--vscode-font-size);
 }
 .app { display: flex; justify-content: center; gap: 1rem; padding: 0 1.5rem; }
-.review { flex: 1; min-width: 0; max-width: 60rem; padding: 1rem 0 3rem; }
+.review { position: relative; flex: 1; min-width: 0; max-width: 60rem; padding: 1rem 0 3rem; }
 .rail { position: sticky; top: 0; flex: none; box-sizing: border-box; width: 13rem; max-height: 100vh; padding: 4.2rem 0 1rem; overflow-y: auto; }
 @media (max-width: 44rem) { .rail { display: none; } }
 .rail ul { list-style: none; margin: 0; padding: 0; }
@@ -15,6 +16,7 @@ body {
 button.rail-row {
   display: flex; gap: 0.5rem; align-items: baseline; width: 100%; padding: 0.3rem 0.5rem; text-align: left;
   color: var(--vscode-foreground); background: transparent; border: 1px solid transparent; border-radius: 4px;
+  transition: background-color var(--glide), border-color var(--glide);
 }
 button.rail-row:hover:not(:disabled) { background: var(--vscode-list-hoverBackground, transparent); }
 button.rail-row[aria-current="true"] { background: var(--vscode-list-inactiveSelectionBackground, transparent); border-color: var(--vscode-contrastActiveBorder, transparent); }
@@ -23,33 +25,33 @@ button.rail-done { color: var(--vscode-descriptionForeground); }
 .rail-name.mono { font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
 button.rail-row:not(.rail-done) .rail-new { color: var(--vscode-gitDecoration-untrackedResourceForeground, #73c991); }
 button.rail-row:not(.rail-done) .rail-deleted { color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39); }
-.rail-mark { flex: none; box-sizing: border-box; width: 0.6rem; height: 0.6rem; border: 1.5px solid var(--vscode-descriptionForeground); border-radius: 50%; }
+.rail-mark { flex: none; box-sizing: border-box; width: 0.6rem; height: 0.6rem; border: 1.5px solid var(--vscode-descriptionForeground); border-radius: 50%; transition: background-color var(--glide), border-color var(--glide); }
 .rail-now .rail-mark { background: var(--kind); border-color: var(--kind); }
 .rail-done .rail-mark { height: auto; border: 0; color: var(--vscode-testing-iconPassed, inherit); font-weight: 700; line-height: 1; }
 .rail-pips { display: inline-flex; flex: none; gap: 3px; align-items: center; color: var(--vscode-descriptionForeground); font-size: 0.85em; }
 .pip { box-sizing: border-box; width: 6px; height: 6px; border: 1px solid var(--vscode-descriptionForeground); border-radius: 50%; }
 .pip-done { background: var(--vscode-testing-iconPassed, currentColor); border-color: transparent; }
 h1 { font-size: 1.4em; font-weight: 600; }
-.stage { margin: 0 0 2.25rem; padding-left: 1rem; border-left: 3px solid transparent; transition: opacity 150ms, border-color 150ms; }
+.stage { margin: 0 0 2.25rem; padding-left: calc(1rem + 3px); transition: opacity var(--glide); }
+.strip { position: absolute; left: 0; width: 3px; background: var(--kind); transition: top var(--glide), height var(--glide), background-color var(--glide); }
 .kind-added { --kind: var(--vscode-editorGutter-addedBackground, #2ea043); }
 .kind-removed { --kind: var(--vscode-editorGutter-deletedBackground, #f85149); }
 .kind-mixed { --kind: var(--vscode-editorGutter-modifiedBackground, var(--vscode-focusBorder)); }
-.stage-reading { border-left-color: var(--kind); }
 .stage-dimmed { opacity: 0.45; }
 .stage-done { display: flex; gap: 0.6rem; align-items: baseline; margin-bottom: 1rem; color: var(--vscode-descriptionForeground); }
 .stage-done + .stage:not(.stage-done) { margin-top: 1.75rem; }
 .stage-done code { font-family: var(--vscode-editor-font-family); overflow-wrap: anywhere; }
 .done-mark { color: var(--vscode-testing-iconPassed, inherit); font-weight: 700; }
-.controls { transition: opacity 150ms; }
+.controls { transition: opacity var(--glide); }
 /* Hidden controls keep their space and stay focusable, so nothing moves when a stage lights up. */
 .stage-dimmed:not(:hover, :focus-within) .controls { opacity: 0; }
 .vscode-high-contrast .stage, .vscode-high-contrast .controls { opacity: 1 !important; }
-@media (prefers-reduced-motion: reduce) { .stage, .controls { transition: none; } }
 .stage-title { margin: 0 0 1rem -0.5rem; font-size: 1.15em; }
 .stage-title input {
   box-sizing: border-box; width: 100%; padding: 0.35rem 0.5rem; border-radius: 4px;
   font-family: var(--vscode-editor-font-family); font-size: inherit; font-weight: 600;
   color: var(--vscode-foreground); background: transparent; border: 1px solid transparent;
+  transition: background-color var(--glide), border-color var(--glide);
 }
 .stage-reading .stage-title input, .stage-title input:hover, .stage-title input:focus {
   color: var(--vscode-input-foreground); background: var(--vscode-input-background);
@@ -125,3 +127,4 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .problems { padding-left: 1.25rem; }
 .problems code { font-family: var(--vscode-editor-font-family); }
+@media (prefers-reduced-motion: reduce) { .stage, .strip, .controls, .stage-title input, button.rail-row, .rail-mark { transition: none; } }

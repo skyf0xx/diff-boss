@@ -69,6 +69,10 @@ function commitButton(stage: number) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    disconnect() {}
+  });
   sent = [];
   render(<App api={api} />);
 });

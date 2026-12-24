@@ -56,7 +56,7 @@ The plan:
 - Every change starts ticked. **Commit** stages and commits the ticked ones. Unticked changes stay in your working tree, and in the review as their own stage. Stages can be committed in any order, and a committed stage folds to one line.
 - **Commit** is refused while something else is already staged, so nothing joins the commit by surprise. If the commit fails, for example on a hook, the changes are unstaged again.
 - **Discard** removes a change from the working tree after you confirm. **Open file** opens the file at the change; a deleted file has no such button.
-- The stage you are reading is highlighted as you scroll, with a bar on its left in the colours of the VS Code gutter: green when it only adds, red when it only removes, blue when it does both. The other stages stay dimmed with their buttons hidden; clicking one highlights it too.
+- The stage you are reading is highlighted as you scroll, with a bar on its left in the colours of the VS Code gutter: green when it only adds, red when it only removes, blue when it does both. The bar slides to the next stage as the highlight moves. The other stages stay dimmed with their buttons hidden; clicking one highlights it too.
 - The files are listed on the left, each ticked once all its changes are committed. A file with several changes shows a dot for each. Click a file to go to its next change. When the review touches one file, its commits are listed instead. The list is hidden in a narrow panel.
 - If a file changes after the plan was made, actions are refused and the view shows **Files changed since this plan was made** with **Rerun review**, which rereads the plan.
 

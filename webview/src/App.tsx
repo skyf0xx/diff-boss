@@ -7,9 +7,11 @@ import {
   type ReviewState,
   type WebviewToHost,
 } from "../../src/contract";
+import { changeKind } from "./change-kind";
 import { FileRail } from "./FileRail";
 import type { PendingDiscard } from "./HunkCard";
 import { useReadingStage } from "./reading";
+import { ReadingStrip } from "./ReadingStrip";
 import { StageSection } from "./StageSection";
 import type { VsCodeApi } from "./vscode";
 
@@ -63,6 +65,8 @@ export function App({ api }: { api: VsCodeApi }) {
   const stages = view.kind === "review" ? view.state.stages : [];
   const open = stages.filter((s) => !s.committed);
   const { reading, read, go } = useReadingStage(open.map((s) => s.id));
+
+  const current = stages.find((s) => s.id === reading);
 
   const rerun = () => post({ type: "rerun" });
   const include = (hunkId: string, included: boolean) =>
@@ -127,6 +131,7 @@ export function App({ api }: { api: VsCodeApi }) {
             }}
           />
         ))}
+        {current && <ReadingStrip stageId={current.id} kind={changeKind(current.hunks)} />}
         {view.kind === "review" && open.length === 0 && <p role="status">Nothing left to review.</p>}
       </main>
     </div>
