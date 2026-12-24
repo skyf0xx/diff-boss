@@ -25,6 +25,7 @@ export function buildReviewState(
           status: hunk.status,
           patch: hunk.patch,
           summary: ph.summary,
+          ...(ph.checks ? { checks: ph.checks } : {}),
         };
       });
       return { id: `s${i + 1}`, header: stage.header, hunks: reviewHunks, commitMessage: stage.header, committed: false };

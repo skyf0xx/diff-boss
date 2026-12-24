@@ -47,12 +47,13 @@ The plan:
 ```
 
 - A `path` key claims every hunk of that file that no other key claims. A `path#n` key claims the file's n-th hunk.
-- The value is the hunk's summary. It may be empty. Lines that start with `- ` show as bullets and lines that start with `1. ` as numbered steps; put `\n` between lines.
+- The value is the hunk's summary. It may be empty. Lines that start with `- ` show as bullets and lines that start with `1. ` as numbered steps; put `\n` between lines. A line `Check 5: …` is a warning shown in the code under line 5 of the new file; `Check: …` shows above the code. A line number outside the change is a problem.
 - Hunks no key claims go to a final `chore: unplanned changes` stage.
 
 ## The review view
 
 - Each stage starts with its commit message, which you can edit. Below it, each change shows its summary, then the code. The file name and line sit above the code; names in backticks show as code. A new or deleted file says so, and a deleted one has its name struck through.
+- A warning from the session shows in amber under the line it is about.
 - Every change starts ticked. **Commit** stages and commits the ticked ones. Unticked changes stay in your working tree, and in the review as their own stage. Stages can be committed in any order, and a committed stage folds to one line.
 - **Commit** is refused while something else is already staged, so nothing joins the commit by surprise. If the commit fails, for example on a hook, the changes are unstaged again.
 - **Discard** removes a change from the working tree after you confirm. **Open file** opens the file at the change; a deleted file has no such button.

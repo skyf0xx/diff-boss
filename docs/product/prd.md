@@ -31,6 +31,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 - `path#n` keys claim their hunk first; a `path` key then takes the file's remaining hunks.
 - Hunks no key claims go to a final `chore: unplanned changes` stage. A stage left with no hunks is dropped.
 - The order check applies the hunks in plan order to a scratch copy of the index. A hunk that does not apply fails with `✗ order:`, and the real index is left unchanged.
+- A summary line `Check n: …` becomes a warning on line n of the new file, in the hunk that holds it. A line outside the hunks its key claims fails with `✗ stages[i].files: …`. `Check: …` belongs to the first of those hunks.
 
 ### F3. Show the review view
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HunkStatusSchema } from "./hunk";
+import { CheckSchema } from "./plan";
 import { ProblemSchema } from "./problem";
 
 export const ReviewHunkSchema = z.object({
@@ -10,6 +11,7 @@ export const ReviewHunkSchema = z.object({
   status: HunkStatusSchema,
   patch: z.string(),
   summary: z.string(),
+  checks: z.array(CheckSchema).optional(),
 });
 export type ReviewHunk = z.infer<typeof ReviewHunkSchema>;
 

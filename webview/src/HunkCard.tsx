@@ -38,7 +38,7 @@ export function HunkCard({ hunk, disabled, included, pendingDiscard, ...on }: Pr
         />
         {hunk.summary ? <Summary text={hunk.summary} /> : <span className="muted">Include this change</span>}
       </label>
-      <DiffView patch={hunk.patch} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} deleted={hunk.status === "deleted"}>
+      <DiffView patch={hunk.patch} checks={hunk.checks} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} deleted={hunk.status === "deleted"}>
         {hunk.status === "renamed" && <span className="muted">Renamed</span>}
         <button type="button" className="quiet" disabled={disabled} onClick={() => on.onRequestDiscard(hunk.id)}>
           Discard

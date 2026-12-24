@@ -20,7 +20,7 @@ diff-boss is a VS Code extension. The agent session that made the changes writes
 | --- | --- | --- |
 | `src/contract` | `Hunk`, `Plan`, `ResolvedStage` and `Problem` types and zod schemas; the `GitPort` and `ScratchIndex` interfaces; the host ↔ webview message types | nothing |
 | `src/git` | Hunk collection with stable ids (a hash of path, header and patch), recent commits; stage, unstage, discard, commit; scratch-index apply | `contract` |
-| `src/plan` | The validator: resolves `path` and `path#n` keys to hunks, checks headers, and runs the order check through `ScratchIndex` | `contract` |
+| `src/plan` | The validator: resolves `path` and `path#n` keys to hunks, places `Check` lines on their hunks, checks headers, and runs the order check through `ScratchIndex` | `contract` |
 | `agent-skill/` | The Claude Code skill a session follows to write the plan and open the review | — |
 | `webview/` | The review view: stages, hunk cards, which hunks are ticked, discard, open file, commit message, commit, the list of files, and the highlight on the stage being read | `contract` (messages only) |
 | `src/extension` | Activation, the plan watcher, the plan and result files, the webview panel and wiring | everything above; the only module that imports `vscode` |

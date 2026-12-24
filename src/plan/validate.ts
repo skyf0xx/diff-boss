@@ -3,6 +3,7 @@ import type { Plan, ResolvedStage } from "../contract/plan";
 import type { Hunk, PlanningInput } from "../contract/hunk";
 import type { Problem } from "../contract/problem";
 import type { ScratchIndex } from "../contract/ports";
+import { hunkForCheck, newLines, splitChecks } from "./checks";
 
 export interface ValidationResult {
   stages?: ResolvedStage[];
@@ -61,6 +62,15 @@ function checkHeaders(plan: Plan): Problem[] {
 
 const oneHunk = (file: string) => `the file has 1 hunk, which can't be split. List ${file} once, in one stage`;
 
+function outsideChange(line: number, hunks: readonly Hunk[]): string {
+  const ranges = hunks.flatMap((h) => {
+    const range = newLines(h);
+    return range ? [range.join("-")] : [];
+  });
+  if (ranges.length === 0) return `"Check ${line}:" names a line, but the change leaves none in the file. Write "Check:"`;
+  return `"Check ${line}:" is outside the change, which covers lines ${ranges.join(", ")} of the new file`;
+}
+
 const KEY_RE = /^(.*)#([1-9]\d*)$/;
 
 /**
@@ -101,23 +111,27 @@ function resolve(plan: Plan, hunks: readonly Hunk[]): { stages: ResolvedStage[];
   });
   if (problems.length > 0) return { stages: [], problems };
 
-  const stages: ResolvedStage[] = plan.stages.map((stage) => {
+  const stages: ResolvedStage[] = plan.stages.map((stage, i) => {
     const out: ResolvedStage["hunks"] = [];
-    for (const [key, summary] of Object.entries(stage.files)) {
+    for (const [key, raw] of Object.entries(stage.files)) {
       const m = KEY_RE.exec(key);
       const list = byFile.get(m ? m[1]! : key)!;
-      if (m) {
-        out.push({ id: list[Number(m[2]) - 1]!.id, summary });
-        continue;
+      const own = m ? [list[Number(m[2]) - 1]!] : list.filter((h) => !claimed.has(h.id));
+      const { summary, checks } = splitChecks(raw);
+      for (const check of checks) {
+        if (own.length > 0 && !hunkForCheck(check, own)) {
+          problems.push({ field: `stages[${i}].files`, message: `${key}: ${outsideChange(check.line!, own)}` });
+        }
       }
-      for (const h of list) {
-        if (claimed.has(h.id)) continue;
+      for (const h of own) {
         claimed.add(h.id);
-        out.push({ id: h.id, summary });
+        const here = checks.filter((c) => hunkForCheck(c, own) === h);
+        out.push({ id: h.id, summary, ...(here.length > 0 ? { checks: here } : {}) });
       }
     }
     return { header: stage.header, hunks: out };
   });
+  if (problems.length > 0) return { stages: [], problems };
 
   const rest = hunks.filter((h) => !claimed.has(h.id)).map((h) => ({ id: h.id, summary: "" }));
   if (rest.length > 0) stages.push({ header: UNPLANNED_HEADER, hunks: rest });

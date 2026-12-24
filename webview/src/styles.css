@@ -78,8 +78,8 @@ h1 { font-size: 1.4em; font-weight: 600; }
 }
 .diff-file { font-family: var(--vscode-editor-font-family); overflow-wrap: anywhere; }
 .diff-bar-top .controls { display: flex; align-items: center; margin-left: auto; }
-.diff-body { padding: 0.25rem 0; overflow-x: auto; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); }
-.diff-line { display: grid; grid-template-columns: auto auto 3px 1fr; line-height: 1.5; }
+.diff-body { container-type: inline-size; padding: 0.25rem 0; overflow-x: auto; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); }
+.diff-line { display: grid; grid-template-columns: auto auto 3px 1fr; min-width: max-content; line-height: 1.5; }
 .diff-no {
   min-width: 3ch; padding: 0 0.5ch; text-align: right; user-select: none;
   color: var(--vscode-editorLineNumber-foreground, var(--vscode-descriptionForeground));
@@ -103,6 +103,21 @@ h1 { font-size: 1.4em; font-weight: 600; }
 .diff-word { color: inherit; border-radius: 2px; }
 .diff-added .diff-word { background: var(--vscode-diffEditor-insertedTextBackground, rgba(46, 160, 67, 0.3)); }
 .diff-removed .diff-word { background: var(--vscode-diffEditor-removedTextBackground, rgba(248, 81, 73, 0.3)); }
+.diff-checked { background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #cca700) 14%, transparent); }
+/* Sized to the visible width and stuck to it, so a note stays readable when long code scrolls sideways. */
+.check {
+  position: sticky; left: 0.75rem; box-sizing: border-box; width: calc(100cqw - 1.5rem); margin: 0.4rem 0.75rem 0.6rem;
+  display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0.75rem; border-radius: 4px;
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); line-height: 1.45;
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-warningBackground, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground, #cca700));
+}
+.check svg { flex: none; width: 1.15em; height: 1.15em; margin-top: 0.15em; color: var(--vscode-editorWarning-foreground, #cca700); }
+.check-on-line::before {
+  content: ""; position: absolute; top: -5px; left: 5rem; width: 8px; height: 8px; rotate: 45deg;
+  background: inherit; border: inherit; border-right: 0; border-bottom: 0;
+}
 .diff-hunk-header {
   display: flex; gap: 0.75rem; padding: 0.15rem 0.75rem; margin: 0.25rem 0;
   font-size: 0.85em; color: var(--vscode-descriptionForeground);

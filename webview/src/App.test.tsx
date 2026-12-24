@@ -132,6 +132,21 @@ describe("summary", () => {
   });
 });
 
+describe("checks", () => {
+  it("puts a check under its line, and one with no line above the code", () => {
+    const s = state();
+    s.stages[0]!.hunks[0] = { ...s.stages[0]!.hunks[0]!, checks: [{ line: 2, text: "`new` breaks." }, { text: "Whole change." }] };
+    review(s);
+    const [whole, onLine] = within(card(1)).getAllByRole("note");
+    expect(whole!.textContent).toBe("Check: Whole change.");
+    expect(whole!.nextElementSibling!.textContent).toContain("keep");
+    expect(onLine!.textContent).toBe("Check: new breaks.");
+    expect(onLine!.previousElementSibling!.textContent).toContain("added: new");
+    expect(card(1).querySelectorAll(".diff-checked")).toHaveLength(1);
+    expect(within(card(2)).queryByRole("note")).toBeNull();
+  });
+});
+
 describe("states", () => {
   it("lists failed problems and reruns", async () => {
     host({ type: "failed", problems: [{ field: "order", message: "hunk h1 does not apply" }] });

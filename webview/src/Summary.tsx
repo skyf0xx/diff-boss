@@ -14,7 +14,7 @@ function blocks(text: string): Block[] {
   return out;
 }
 
-function withCode(text: string) {
+export function withCode(text: string) {
   return text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
 }
 

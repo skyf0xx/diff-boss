@@ -109,6 +109,38 @@ describe("validatePlan", () => {
     const r = await run({ stages: [{ header: "feat: x", files: { "a.ts": "" } }] }, fakeIndex(["a2"]));
     expect(lines(r)).toEqual(["✗ order: a.ts: a hunk doesn't apply after the ones before it (patch does not apply)"]);
   });
+
+  describe("check lines", () => {
+    const at = (id: string, file: string, header: string): Hunk => ({ ...hunk(id, file), patch: `--- a\n+++ b\n${header}\n+x\n` });
+    const placed: PlanningInput = {
+      hunks: [at("m1", "m.ts", "@@ -1,2 +1,3 @@"), at("m2", "m.ts", "@@ -20 +21,4 @@ f()"), at("d1", "d.ts", "@@ -1,3 +0,0 @@")],
+      recentCommits: [],
+    };
+    const plan = (files: Record<string, string>) => validatePlan(JSON.stringify({ stages: [{ header: "feat: x", files }] }), placed, fakeIndex());
+
+    it("gives each check to the hunk holding its line, and takes it out of the summary", async () => {
+      const r = await plan({ "m.ts": "Adds `m`.\nCheck 24: last line.\nCheck: whole change.\n- Check line 3: third.", "d.ts": "Check: still used." });
+      expect(r.stages![0]!.hunks).toEqual([
+        { id: "m1", summary: "Adds `m`.", checks: [{ text: "whole change." }, { line: 3, text: "third." }] },
+        { id: "m2", summary: "Adds `m`.", checks: [{ line: 24, text: "last line." }] },
+        { id: "d1", summary: "", checks: [{ text: "still used." }] },
+      ]);
+      expect(buildReviewState(r.stages!, placed.hunks).stages[0]!.hunks[1]!.checks).toEqual([{ line: 24, text: "last line." }]);
+    });
+
+    it("rejects a line outside the change", async () => {
+      expect(lines(await plan({ "m.ts": "Check 10: x.", "d.ts": "Check 2: y." }))).toEqual([
+        '✗ stages[0].files: m.ts: "Check 10:" is outside the change, which covers lines 1-3, 21-24 of the new file',
+        '✗ stages[0].files: d.ts: "Check 2:" names a line, but the change leaves none in the file. Write "Check:"',
+      ]);
+      expect(lines(await plan({ "m.ts#1": "Check 22: x." }))[0]).toContain("covers lines 1-3 of");
+    });
+
+    it("leaves ordinary sentences alone", async () => {
+      const r = await plan({ "m.ts": "Check the token before use." });
+      expect(r.stages![0]!.hunks[0]).toEqual({ id: "m1", summary: "Check the token before use." });
+    });
+  });
 });
 
 describe("review state", () => {
