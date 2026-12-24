@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0
+
+- The checkbox on each change is gone. **Commit** commits the whole stage and keeps its label. A change with no summary shows only its code, and a summary has an info icon.
+- The "Hard to read" marker is gone.
+- The skill counts hunks the way the extension does, so `path#n` keys no longer point past a file's last hunk. The error for a one-hunk file says to list the file once.
+- The bar beside the stage being read slides to the next stage, and the dimming fades with it. Both respect reduced motion.
+- Summaries can hold bullets (`- `) and numbered steps (`1. `). The skill asks for a short phrase per change, a reason only when the diff doesn't show it, and a "Check" line when the change breaks something.
+- `Check 5: …` in a summary shows as an amber note under line 5 of the code. `Check: …` shows above the code. A line outside the change is rejected.
+- The agent session opens the review when it finishes a series of changes, in place of asking whether to commit. "diff-boss this" still works.
+- diff-boss watches for `plan.json` in the repositories open in each window. The `vscode://` link is gone, so a review can't land in the wrong window. The extension starts with the editor.
+- **Commit** stages and commits a stage in one click. **Stage** and **Unstage** are gone. Stages can be committed in any order.
+- **Commit** is refused while something else is staged, and a failed commit unstages its changes.
+- The files of the review are listed on the left and ticked as their changes are committed. New files are named in green and deleted ones in red.
+- **Skip** is gone. The stage being read is highlighted as you scroll and the others are dimmed. Its left bar is green when it only adds, red when it only removes and blue for both.
+- New and deleted files are headed **New file** and **File deleted**. Deleted files have no **Open file**.
+- Backticked names in summaries show as code.
+- The commit message shows once, as the editable title of its stage. The summary comes before the code, and the file name moves into a bar above the code. A committed stage folds to one line.
+
 ## 0.2.0
 
 - The agent session is the only planner. The Claude Agent SDK provider, its settings and the `diffBoss.review` command are gone; the extension activates only on its URI.

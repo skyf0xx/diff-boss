@@ -2,7 +2,7 @@
 
 ## System shape
 
-diff-boss is a VS Code extension. The agent session that made the changes writes a plan file and opens the extension's URI. The extension host collects Git hunks, resolves and validates the plan, and runs Git. A webview renders the review. The extension makes no model calls.
+diff-boss is a VS Code extension. The agent session that made the changes writes a plan file in the repository's git directory. The extension host watches for it, collects Git hunks, resolves and validates the plan, and runs Git. A webview renders the review. The extension makes no model calls.
 
 ## Stack
 
@@ -20,10 +20,10 @@ diff-boss is a VS Code extension. The agent session that made the changes writes
 | --- | --- | --- |
 | `src/contract` | `Hunk`, `Plan`, `ResolvedStage` and `Problem` types and zod schemas; the `GitPort` and `ScratchIndex` interfaces; the host ↔ webview message types | nothing |
 | `src/git` | Hunk collection with stable ids (a hash of path, header and patch), recent commits; stage, unstage, discard, commit; scratch-index apply | `contract` |
-| `src/plan` | The validator: resolves `path` and `path#n` keys to hunks, checks headers, runs the order check through `ScratchIndex`, and grades summaries | `contract` |
+| `src/plan` | The validator: resolves `path` and `path#n` keys to hunks, places `Check` lines on their hunks, checks headers, and runs the order check through `ScratchIndex` | `contract` |
 | `agent-skill/` | The Claude Code skill a session follows to write the plan and open the review | — |
-| `webview/` | The review view: stages, hunk cards, stage, unstage, discard, open file, commit message, commit and skip | `contract` (messages only) |
-| `src/extension` | Activation, the `/review` URI handler, the plan and result files, the webview panel and wiring | everything above; the only module that imports `vscode` |
+| `webview/` | The review view: stages, hunk cards, discard, open file, commit message, commit, the list of files, and the highlight on the stage being read | `contract` (messages only) |
+| `src/extension` | Activation, the plan watcher, the plan and result files, the webview panel and wiring | everything above; the only module that imports `vscode` |
 
 The pattern is hexagonal. `plan` is the domain and depends only on `contract`. `git` is an adapter that implements `contract` interfaces, and `extension` composes them. Nothing in `plan` imports `git`, `extension` or `vscode`. The webview is a separate runtime, so it talks to the host only through `contract` messages; a direct import fails at runtime.
 
@@ -32,15 +32,18 @@ The pattern is hexagonal. `plan` is the domain and depends only on `contract`. `
 - **Composition.** Dependencies are passed in through constructors. `src/extension/activate.ts` is the only composition root.
 - **Error model.** Expected failures are returned as values: validator problems are `Problem[]`, and a hunk that does not apply is `{ ok: false, reason }`. Unexpected failures are thrown as typed errors (`GitCommandError`). The extension turns thrown errors into VS Code messages.
 - **Config and secrets.** There are no settings and no secrets. `package.json` contributes nothing.
-- **Entrypoint.** `dist/extension.js` exports `activate` and `deactivate`. The only activation event is `onUri`, so the extension loads only when a session opens a review.
+- **Entrypoint.** `dist/extension.js` exports `activate` and `deactivate`. The only activation event is `onStartupFinished`, so every window is watching before a session writes a plan.
 - **Tests.** Each module's unit tests sit next to its code. Integration tests in `src/extension/test/` run in a real VS Code instance against temporary repositories with a written plan file.
 
 ## Agent handoff
 
-1. The session writes `<git-dir>/diff-boss/plan.json` and deletes any old `result.json`.
-2. It opens `vscode://diff-boss.diff-boss/review?path=<repo>`. diff-boss collects the hunks, resolves the plan's file keys to them, validates it and opens the review. It writes `result.json`: `{ "ok": true, "stages": n }`, or `{ "ok": false, "problems": [...] }` with the validator's `✗` lines. On failure the session fixes the plan and opens the link again. "Rerun review" in the view rereads `plan.json`.
+The session starts the handoff when it finishes a series of changes, or when the developer asks. The `description` in `agent-skill/SKILL.md` sets when that happens; the extension has no part in it.
 
-If a review is already open for the same repository, the link rereads the plan in it; a review open for another repository is closed first. `result.json` is written through a temp file and a rename, so a session polling for it never reads a partial file.
+1. The session writes `<git-dir>/diff-boss/plan.json` and deletes any old `result.json`.
+2. It opens the repository in VS Code if no window has it. Each window watches the git directory of every repository in its workspace folders, linked worktrees included, so only a window holding the repository responds.
+3. diff-boss collects the hunks, resolves the plan's file keys to them, validates it and opens the review. It writes `result.json`: `{ "ok": true, "stages": n }`, or `{ "ok": false, "problems": [...] }` with the validator's `✗` lines. On failure the session fixes the plan and writes it again. "Rerun review" in the view rereads `plan.json`.
+
+A plan is pending while it has no `result.json`. A window reviews pending plans when it starts, and each plan written after that. If a review is already open for the same repository, a new plan is read into it; a review open for another repository is closed first. Both files are written through a temp file and a rename, so neither side reads a partial file.
 
 `<git-dir>` is the repository's `.git` directory, so the files never show up as working-tree changes. The plan names files, not hunk ids, so the session needs nothing from diff-boss before writing it.
 

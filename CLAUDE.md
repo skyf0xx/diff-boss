@@ -1,6 +1,6 @@
 # diff-boss
 
-diff-boss is a VS Code extension for developers who review unstaged changes, often ones an AI agent wrote. The agent session that wrote the changes plans them as conventional-commit stages and opens the extension's `vscode://` URI; diff-boss validates the plan and shows a stage-by-stage review view where each hunk can be staged, discarded and committed. The extension makes no model calls and has no commands or settings.
+diff-boss is a VS Code extension for developers who review unstaged changes, often ones an AI agent wrote. The agent session that wrote the changes plans them as conventional-commit stages and writes a plan file; diff-boss notices the file, validates the plan and shows a stage-by-stage review view where each stage is committed in one click, and any hunk can be discarded. The extension makes no model calls and has no commands or settings.
 
 Read [docs/architecture.md](docs/architecture.md) for the module boundaries, stack and the agent handoff. Product intent is in [docs/product/](docs/product/).
 

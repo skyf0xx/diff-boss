@@ -1,17 +1,13 @@
 import { HEADER_LIMIT, PlanSchema, STAGE_TYPES, UNPLANNED_HEADER } from "../contract/plan";
 import type { Plan, ResolvedStage } from "../contract/plan";
 import type { Hunk, PlanningInput } from "../contract/hunk";
-import type { Problem, ReadabilityWarning } from "../contract/problem";
+import type { Problem } from "../contract/problem";
 import type { ScratchIndex } from "../contract/ports";
-import { fleschKincaidGrade } from "./readability";
-
-export const MAX_GRADE = 8;
+import { hunkForCheck, newLines, splitChecks } from "./checks";
 
 export interface ValidationResult {
   stages?: ResolvedStage[];
   problems: Problem[];
-  /** Summaries above the reading-grade limit. They never reject a plan. */
-  warnings: ReadabilityWarning[];
 }
 
 const HEADER_RE = new RegExp(`^(${STAGE_TYPES.join("|")})(\\([a-z0-9-]+\\))?: \\S`);
@@ -22,16 +18,16 @@ export async function validatePlan(
   scratchIndex: ScratchIndex,
 ): Promise<ValidationResult> {
   const parsed = parseJson(rawText);
-  if ("problem" in parsed) return { problems: [parsed.problem], warnings: [] };
+  if ("problem" in parsed) return { problems: [parsed.problem] };
 
   const problems = checkHeaders(parsed.plan);
   const resolved = resolve(parsed.plan, input.hunks);
   problems.push(...resolved.problems);
-  if (problems.length > 0) return { problems, warnings: [] };
+  if (problems.length > 0) return { problems };
 
   const orderProblems = await checkOrder(resolved.stages, input.hunks, scratchIndex);
-  if (orderProblems.length > 0) return { problems: orderProblems, warnings: [] };
-  return { stages: resolved.stages, problems: [], warnings: gradeWarnings(resolved.stages) };
+  if (orderProblems.length > 0) return { problems: orderProblems };
+  return { stages: resolved.stages, problems: [] };
 }
 
 function parseJson(rawText: string): { plan: Plan } | { problem: Problem } {
@@ -64,6 +60,17 @@ function checkHeaders(plan: Plan): Problem[] {
   return problems;
 }
 
+const oneHunk = (file: string) => `the file has 1 hunk, which can't be split. List ${file} once, in one stage`;
+
+function outsideChange(line: number, hunks: readonly Hunk[]): string {
+  const ranges = hunks.flatMap((h) => {
+    const range = newLines(h);
+    return range ? [range.join("-")] : [];
+  });
+  if (ranges.length === 0) return `"Check ${line}:" names a line, but the change leaves none in the file. Write "Check:"`;
+  return `"Check ${line}:" is outside the change, which covers lines ${ranges.join(", ")} of the new file`;
+}
+
 const KEY_RE = /^(.*)#([1-9]\d*)$/;
 
 /**
@@ -90,52 +97,45 @@ function resolve(plan: Plan, hunks: readonly Hunk[]): { stages: ResolvedStage[];
         continue;
       }
       if (!m) {
-        if (wholeFiles.has(file)) problems.push({ field, message: `${key} is listed twice, use ${key}#n to split it` });
+        if (wholeFiles.has(file)) problems.push({ field, message: list.length === 1 ? `${key} is listed twice: ${oneHunk(file)}` : `${key} is listed twice, use ${key}#n to split it` });
         wholeFiles.add(file);
         continue;
       }
       const hunk = list[Number(m[2]) - 1];
-      if (!hunk) problems.push({ field, message: `${key}: the file has ${list.length} hunk${list.length === 1 ? "" : "s"}` });
+      if (!hunk) problems.push({ field, message: list.length === 1
+          ? `${key}: ${oneHunk(file)}`
+          : `${key}: the file has ${list.length} hunks` });
       else if (claimed.has(hunk.id)) problems.push({ field, message: `${key} is listed twice` });
       else claimed.add(hunk.id);
     }
   });
   if (problems.length > 0) return { stages: [], problems };
 
-  const stages: ResolvedStage[] = plan.stages.map((stage) => {
+  const stages: ResolvedStage[] = plan.stages.map((stage, i) => {
     const out: ResolvedStage["hunks"] = [];
-    for (const [key, summary] of Object.entries(stage.files)) {
+    for (const [key, raw] of Object.entries(stage.files)) {
       const m = KEY_RE.exec(key);
       const list = byFile.get(m ? m[1]! : key)!;
-      if (m) {
-        out.push({ id: list[Number(m[2]) - 1]!.id, summary });
-        continue;
+      const own = m ? [list[Number(m[2]) - 1]!] : list.filter((h) => !claimed.has(h.id));
+      const { summary, checks } = splitChecks(raw);
+      for (const check of checks) {
+        if (own.length > 0 && !hunkForCheck(check, own)) {
+          problems.push({ field: `stages[${i}].files`, message: `${key}: ${outsideChange(check.line!, own)}` });
+        }
       }
-      for (const h of list) {
-        if (claimed.has(h.id)) continue;
+      for (const h of own) {
         claimed.add(h.id);
-        out.push({ id: h.id, summary });
+        const here = checks.filter((c) => hunkForCheck(c, own) === h);
+        out.push({ id: h.id, summary, ...(here.length > 0 ? { checks: here } : {}) });
       }
     }
     return { header: stage.header, hunks: out };
   });
+  if (problems.length > 0) return { stages: [], problems };
 
   const rest = hunks.filter((h) => !claimed.has(h.id)).map((h) => ({ id: h.id, summary: "" }));
   if (rest.length > 0) stages.push({ header: UNPLANNED_HEADER, hunks: rest });
   return { stages: stages.filter((s) => s.hunks.length > 0), problems: [] };
-}
-
-function gradeWarnings(stages: readonly ResolvedStage[]): ReadabilityWarning[] {
-  const warnings: ReadabilityWarning[] = [];
-  for (const stage of stages) {
-    for (const h of stage.hunks) {
-      const grade = h.summary.trim() ? fleschKincaidGrade(h.summary.trim()) : undefined;
-      if (grade === undefined) continue;
-      const shown = Math.round(grade * 10) / 10;
-      if (shown > MAX_GRADE) warnings.push({ hunkId: h.id, grade: shown });
-    }
-  }
-  return warnings;
 }
 
 async function checkOrder(stages: readonly ResolvedStage[], hunks: readonly Hunk[], scratchIndex: ScratchIndex): Promise<Problem[]> {

@@ -1,5 +1,5 @@
 import { GitCommandError } from "../contract/ports";
-import type { GitPort, ScratchIndex } from "../contract/ports";
+import type { GitPort, HunkAction, ScratchIndex } from "../contract/ports";
 import type { Hunk } from "../contract/hunk";
 import { WebviewToHostSchema } from "../contract/messages";
 import type { HostToWebview, ReviewState } from "../contract/messages";
@@ -79,10 +79,6 @@ export class ReviewController {
         return Promise.resolve();
       case "rerun":
         return this.start();
-      case "stageHunk":
-        return this.enqueueAction(() => this.stageOrUnstage(msg.hunkId, "stage"));
-      case "unstageHunk":
-        return this.enqueueAction(() => this.stageOrUnstage(msg.hunkId, "unstage"));
       case "requestDiscard":
         return this.enqueueAction(async () => this.requestDiscard(msg.hunkId));
       case "confirmDiscard":
@@ -90,9 +86,7 @@ export class ReviewController {
       case "openFile":
         return this.enqueueAction(() => this.openFile(msg.hunkId));
       case "commit":
-        return this.enqueueAction(() => this.commit(msg.stageIndex, msg.message));
-      case "skip":
-        return this.enqueueAction(async () => this.skip(msg.stageIndex));
+        return this.enqueueAction(() => this.commit(msg.stageId, msg.message));
     }
   }
 
@@ -139,9 +133,9 @@ export class ReviewController {
         this.emitView({ type: "failed", problems: outcome.result.problems });
         return;
       }
-      const { stages, warnings } = outcome.result;
+      const { stages } = outcome.result;
       this.hunks = new Map(outcome.input.hunks.map((h) => [h.id, h]));
-      this.state = buildReviewState(stages, outcome.input.hunks, warnings);
+      this.state = buildReviewState(stages, outcome.input.hunks);
       await source.report({ ok: true, stages: stages.length });
       this.emitState();
     } catch (err) {
@@ -159,7 +153,7 @@ export class ReviewController {
     const raw = await source.readPlan();
     const validation = await validatePlan(raw, input, this.deps.scratchIndex);
     const result = validation.stages
-      ? { ok: true as const, stages: validation.stages, warnings: validation.warnings }
+      ? { ok: true as const, stages: validation.stages }
       : { ok: false as const, problems: validation.problems };
     return { input, result };
   }
@@ -174,24 +168,7 @@ export class ReviewController {
     return this.hunks.get(hunkId);
   }
 
-  private setStaged(hunkId: string, staged: boolean): void {
-    if (!this.state) return;
-    for (const stage of this.state.stages) {
-      for (const h of stage.hunks) if (h.id === hunkId) h.staged = staged;
-    }
-  }
-
-  private async stageOrUnstage(hunkId: string, action: "stage" | "unstage"): Promise<void> {
-    const hunk = this.hunkFor(hunkId);
-    if (!hunk || this.stale) return;
-    if (!(await this.applies(hunk, action))) return;
-    if (action === "stage") await this.deps.git.stage(hunk);
-    else await this.deps.git.unstage(hunk);
-    this.setStaged(hunkId, action === "stage");
-    this.emitState();
-  }
-
-  private async applies(hunk: Hunk, action: "stage" | "unstage" | "discard"): Promise<boolean> {
+  private async applies(hunk: Hunk, action: HunkAction): Promise<boolean> {
     const check = await this.deps.git.checkApplies(hunk, action);
     if (check.ok) return true;
     this.stale = true;
@@ -201,16 +178,8 @@ export class ReviewController {
 
   private requestDiscard(hunkId: string): void {
     if (!this.state || !this.hunkFor(hunkId) || this.stale) return;
-    if (this.isStaged(hunkId)) {
-      this.deps.host.showError("diff-boss: unstage this hunk before discarding it");
-      return;
-    }
     this.pendingDiscard = hunkId;
     this.post({ type: "confirmDiscard", hunkId });
-  }
-
-  private isStaged(hunkId: string): boolean {
-    return (this.state?.stages ?? []).some((s) => s.hunks.some((h) => h.id === hunkId && h.staged));
   }
 
   private async discard(hunkId: string): Promise<void> {
@@ -218,14 +187,11 @@ export class ReviewController {
     this.pendingDiscard = undefined;
     const hunk = this.hunkFor(hunkId);
     if (pending !== hunkId || !hunk || !this.state || this.stale) return;
-    if (this.isStaged(hunkId)) {
-      this.deps.host.showError("diff-boss: unstage this hunk before discarding it");
-      return;
-    }
     if (!(await this.applies(hunk, "discard"))) return;
     await this.deps.git.discard(hunk);
     // The change is gone from the tree, so the card goes; numbers stay as planned.
     for (const stage of this.state.stages) stage.hunks = stage.hunks.filter((h) => h.id !== hunkId);
+    this.state.stages = this.state.stages.filter((s) => s.hunks.length > 0);
     this.hunks.delete(hunkId);
     this.emitState();
   }
@@ -237,24 +203,35 @@ export class ReviewController {
     await this.deps.host.openFile(`${root}/${hunk.file}`, firstNewLine(hunk.patch));
   }
 
-  private async commit(stageIndex: number, message: string): Promise<void> {
+  /** Commits every hunk of the stage. On failure the index is left as it was. */
+  private async commit(stageId: string, message: string): Promise<void> {
     const state = this.state;
-    const stage = state?.stages[stageIndex];
-    if (!state || !stage || this.stale) return;
-    if (stageIndex !== state.currentStage || stage.committed) return;
-    await this.deps.git.commit(message);
-    stage.committed = true;
-    stage.commitMessage = message;
-    state.currentStage = Math.min(stageIndex + 1, state.stages.length);
-    this.emitState();
-  }
+    const stage = state?.stages.find((s) => s.id === stageId);
+    if (!state || !stage || stage.committed || this.stale || message.trim() === "") return;
+    if (await this.deps.git.hasStaged()) {
+      throw new Error("other changes are already staged and would join this commit. Commit or unstage them first");
+    }
 
-  private skip(stageIndex: number): void {
-    const state = this.state;
-    const stage = state?.stages[stageIndex];
-    if (!state || !stage || this.stale) return;
-    if (stageIndex !== state.currentStage || stage.committed) return;
-    state.currentStage = Math.min(stageIndex + 1, state.stages.length);
+    const staged: Hunk[] = [];
+    const undo = async () => {
+      for (const hunk of staged.splice(0).reverse()) await this.deps.git.unstage(hunk);
+    };
+    try {
+      for (const { id } of stage.hunks) {
+        const hunk = this.hunkFor(id);
+        if (!hunk || !(await this.applies(hunk, "stage"))) return await undo();
+        await this.deps.git.stage(hunk);
+        staged.push(hunk);
+      }
+      await this.deps.git.commit(message);
+    } catch (err) {
+      await undo();
+      throw err;
+    }
+
+    for (const { id } of stage.hunks) this.hunks.delete(id);
+    stage.commitMessage = message;
+    stage.committed = true;
     this.emitState();
   }
 }

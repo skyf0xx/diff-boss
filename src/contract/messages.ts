@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HunkStatusSchema } from "./hunk";
+import { CheckSchema } from "./plan";
 import { ProblemSchema } from "./problem";
 
 export const ReviewHunkSchema = z.object({
@@ -10,13 +11,12 @@ export const ReviewHunkSchema = z.object({
   status: HunkStatusSchema,
   patch: z.string(),
   summary: z.string(),
-  staged: z.boolean(),
-  /** Set when the summary's reading grade is above the limit; the summary is still shown. */
-  readabilityGrade: z.number().optional(),
+  checks: z.array(CheckSchema).optional(),
 });
 export type ReviewHunk = z.infer<typeof ReviewHunkSchema>;
 
 export const ReviewStageSchema = z.object({
+  id: z.string().min(1),
   /** Rendered `type(scope): description`. */
   header: z.string(),
   hunks: z.array(ReviewHunkSchema),
@@ -28,7 +28,6 @@ export type ReviewStage = z.infer<typeof ReviewStageSchema>;
 
 export const ReviewStateSchema = z.object({
   stages: z.array(ReviewStageSchema),
-  currentStage: z.number().int().min(0),
 });
 export type ReviewState = z.infer<typeof ReviewStateSchema>;
 
@@ -44,17 +43,14 @@ export type HostToWebview = z.infer<typeof HostToWebviewSchema>;
 
 export const WebviewToHostSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready") }),
-  z.object({ type: z.literal("stageHunk"), hunkId: z.string() }),
-  z.object({ type: z.literal("unstageHunk"), hunkId: z.string() }),
   z.object({ type: z.literal("requestDiscard"), hunkId: z.string() }),
   z.object({ type: z.literal("confirmDiscard"), hunkId: z.string() }),
   z.object({ type: z.literal("openFile"), hunkId: z.string() }),
   z.object({
     type: z.literal("commit"),
-    stageIndex: z.number().int().min(0),
+    stageId: z.string(),
     message: z.string(),
   }),
-  z.object({ type: z.literal("skip"), stageIndex: z.number().int().min(0) }),
   /** Collects the hunks again and rereads the plan. */
   z.object({ type: z.literal("rerun") }),
 ]);

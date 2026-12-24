@@ -7,7 +7,11 @@ import {
   type ReviewState,
   type WebviewToHost,
 } from "../../src/contract";
+import { changeKind } from "./change-kind";
+import { FileRail } from "./FileRail";
 import type { PendingDiscard } from "./HunkCard";
+import { useReadingStage } from "./reading";
+import { ReadingStrip } from "./ReadingStrip";
 import { StageSection } from "./StageSection";
 import type { VsCodeApi } from "./vscode";
 
@@ -20,6 +24,7 @@ export function App({ api }: { api: VsCodeApi }) {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [stale, setStale] = useState(false);
   const [discard, setDiscard] = useState<PendingDiscard | undefined>();
+  const [committing, setCommitting] = useState<string | undefined>();
 
   const post = useCallback((m: WebviewToHost) => api.postMessage(m), [api]);
 
@@ -28,6 +33,7 @@ export function App({ api }: { api: VsCodeApi }) {
       const parsed = HostToWebviewSchema.safeParse(event.data);
       if (!parsed.success) return;
       const msg = parsed.data;
+      setCommitting(undefined);
       switch (msg.type) {
         case "stale":
           setStale(true);
@@ -54,46 +60,53 @@ export function App({ api }: { api: VsCodeApi }) {
     return () => window.removeEventListener("message", onMessage);
   }, [api]);
 
+  const stages = view.kind === "review" ? view.state.stages : [];
+  const open = stages.filter((s) => !s.committed);
+  const { reading, read, go } = useReadingStage(open.map((s) => s.id));
+
+  const current = stages.find((s) => s.id === reading);
+
   const rerun = () => post({ type: "rerun" });
 
   return (
-    <main className="app">
-      <h1>Review unstaged changes</h1>
-      {stale && (
-        <div className="banner" role="alert">
-          <span>{STALE_MESSAGE}</span>
-          <button type="button" onClick={rerun}>
-            Rerun review
-          </button>
-        </div>
-      )}
-      {view.kind === "loading" && <p role="status">Collecting changes…</p>}
-      {view.kind === "failed" && (
-        <section className="failed" aria-label="Plan failed">
-          <p>The plan could not be validated.</p>
-          <ul className="problems">
-            {formatProblems(view.problems).map((line, i) => (
-              <li key={i}>
-                <code>{line}</code>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={rerun}>
-            Rerun review
-          </button>
-        </section>
-      )}
-      {view.kind === "review" &&
-        view.state.stages.map((stage, i) => (
+    <div className="app">
+      <FileRail stages={stages} reading={reading} onGo={go} />
+      <main className="review">
+        <h1>Review unstaged changes</h1>
+        {stale && (
+          <div className="banner" role="alert">
+            <span>{STALE_MESSAGE}</span>
+            <button type="button" onClick={rerun}>
+              Rerun review
+            </button>
+          </div>
+        )}
+        {view.kind === "loading" && <p role="status">Collecting changes…</p>}
+        {view.kind === "failed" && (
+          <section className="failed" aria-label="Plan failed">
+            <p>The plan could not be validated.</p>
+            <ul className="problems">
+              {formatProblems(view.problems).map((line, i) => (
+                <li key={i}>
+                  <code>{line}</code>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={rerun}>
+              Rerun review
+            </button>
+          </section>
+        )}
+        {stages.map((stage, i) => (
           <StageSection
-            key={`${i}:${stage.header}:${stage.commitMessage}`}
+            key={stage.id}
             stage={stage}
-            index={i}
-            current={i === view.state.currentStage}
+            position={i + 1}
+            focus={reading === undefined ? undefined : reading === stage.id ? "reading" : "dimmed"}
             disabled={stale}
+            committing={committing === stage.id}
             pendingDiscard={discard}
-            onStage={(hunkId) => post({ type: "stageHunk", hunkId })}
-            onUnstage={(hunkId) => post({ type: "unstageHunk", hunkId })}
+            onRead={() => read(stage.id)}
             onRequestDiscard={(hunkId) => post({ type: "requestDiscard", hunkId })}
             onConfirmDiscard={(hunkId) => {
               setDiscard(undefined);
@@ -101,10 +114,15 @@ export function App({ api }: { api: VsCodeApi }) {
             }}
             onCancelDiscard={() => setDiscard(undefined)}
             onOpenFile={(hunkId) => post({ type: "openFile", hunkId })}
-            onCommit={(stageIndex, message) => post({ type: "commit", stageIndex, message })}
-            onSkip={(stageIndex) => post({ type: "skip", stageIndex })}
+            onCommit={(message) => {
+              setCommitting(stage.id);
+              post({ type: "commit", stageId: stage.id, message });
+            }}
           />
         ))}
-    </main>
+        {current && <ReadingStrip stageId={current.id} kind={changeKind(current.hunks)} />}
+        {view.kind === "review" && open.length === 0 && <p role="status">Nothing left to review.</p>}
+      </main>
+    </div>
   );
 }

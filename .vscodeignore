@@ -1,5 +1,6 @@
 **
 !package.json
+!media/icon.png
 !dist/extension.js
 !dist/webview/**
 !README.md

@@ -6,10 +6,10 @@ import type { Hunk } from "../contract/hunk";
 import type { HostToWebview } from "../contract/messages";
 import { GitCommandError } from "../contract/ports";
 import type { GitPort } from "../contract/ports";
-import { LaunchRefusedError, parsePathParam, resolveRepoPath } from "./activate";
+import { LaunchRefusedError, resolveRepoPath } from "./activate";
 import { ReviewController, type ControllerDeps, type PlanSource } from "./controller";
 import { firstNewLine } from "./hunk-location";
-import { FilePlanSource, PLAN_FILE, RESULT_FILE, handoffDir } from "./handoff";
+import { FilePlanSource, PLAN_FILE, RESULT_FILE, handoffDir, isPending, repoForHandoffDir } from "./handoff";
 import { runGitChecked } from "../git";
 import { buildCsp, renderHtml } from "./panel";
 
@@ -53,17 +53,6 @@ describe("renderHtml CSP placement", () => {
     expect(meta).toBeLessThan(out.indexOf("<link"));
     expect(meta).toBeLessThan(out.indexOf('<meta charset'));
     expect(out.slice(script)).toMatch(/^<script nonce="N0NCE" type="module"/);
-  });
-});
-
-describe("parsePathParam", () => {
-  it("takes the already-decoded value literally, including +, % and &", () => {
-    expect(parsePathParam("path=/tmp/a+b")).toBe("/tmp/a+b");
-    expect(parsePathParam("path=/tmp/c++ 100% a&b")).toBe("/tmp/c++ 100% a&b");
-    expect(parsePathParam("x=1&path=/tmp/a b")).toBe("/tmp/a b");
-    expect(parsePathParam("path=")).toBe("");
-    expect(parsePathParam("other=1")).toBeUndefined();
-    expect(parsePathParam("")).toBeUndefined();
   });
 });
 
@@ -148,6 +137,7 @@ function setup(over: Partial<ControllerDeps> = {}) {
     stage: vi.fn(async () => {}),
     unstage: vi.fn(async () => {}),
     discard: vi.fn(async () => {}),
+    hasStaged: vi.fn(async () => false),
     commit: vi.fn(async () => {}),
   };
   const host = { post: (m: HostToWebview) => void posted.push(m), showError: vi.fn(), openFile: vi.fn(async () => {}) };
@@ -185,10 +175,10 @@ describe("ReviewController", () => {
     expect(planSource.reports).toEqual([{ ok: false, problems: [expect.objectContaining({ field: "json" })] }]);
   });
 
-  it("acts on stored patches and never recollects", async () => {
+  it("commits the stored patches and never recollects", async () => {
     const { controller, git } = setup();
     await controller.start();
-    await controller.handleMessage({ type: "stageHunk", hunkId: "h1" });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
     expect(git.stage).toHaveBeenCalledWith(expect.objectContaining({ id: "h1", patch: hunk("h1", "a.ts").patch }));
     expect(git.collect).toHaveBeenCalledTimes(1);
   });
@@ -197,10 +187,11 @@ describe("ReviewController", () => {
     const { controller, git, posted } = setup();
     await controller.start();
     vi.mocked(git.checkApplies).mockResolvedValue({ ok: false, reason: "drift" });
-    await controller.handleMessage({ type: "stageHunk", hunkId: "h1" });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
     expect(posted.at(-1)).toEqual({ type: "stale" });
     expect(git.stage).not.toHaveBeenCalled();
-    await controller.handleMessage({ type: "unstageHunk", hunkId: "h1" });
+    expect(git.commit).not.toHaveBeenCalled();
+    await controller.handleMessage({ type: "commit", stageId: "s2", message: "m" });
     expect(git.checkApplies).toHaveBeenCalledTimes(1);
   });
 
@@ -213,37 +204,78 @@ describe("ReviewController", () => {
     await controller.handleMessage({ type: "confirmDiscard", hunkId: "h1" });
     expect(git.checkApplies).toHaveBeenCalledWith(expect.objectContaining({ id: "h1" }), "discard");
     expect(git.discard).toHaveBeenCalledTimes(1);
+    expect(posted.at(-1)).toMatchObject({ state: { stages: [{ id: "s2" }] } });
   });
 
-  it("commit uses the edited message and advances; skip advances", async () => {
+  it("commits any stage, with the edited message", async () => {
     const { controller, git, posted } = setup();
     await controller.start();
-    await controller.handleMessage({ type: "commit", stageIndex: 0, message: "feat(a): edited" });
-    expect(git.commit).toHaveBeenCalledWith("feat(a): edited");
-    const after = posted.at(-1);
-    expect(after).toMatchObject({ type: "review", state: { currentStage: 1 } });
-    await controller.handleMessage({ type: "skip", stageIndex: 1 });
-    expect(posted.at(-1)).toMatchObject({ state: { currentStage: 2 } });
+    await controller.handleMessage({ type: "commit", stageId: "s2", message: "fix(b): edited" });
+    expect(git.stage).toHaveBeenCalledTimes(1);
+    expect(git.commit).toHaveBeenCalledWith("fix(b): edited");
+    expect(posted.at(-1)).toMatchObject({
+      type: "review",
+      state: { stages: [{ committed: false }, { committed: true, commitMessage: "fix(b): edited" }] },
+    });
+  });
+
+  const onePlan = JSON.stringify({ stages: [{ header: "feat: both", files: { "a.ts": "A.", "b.ts": "B." } }] });
+
+  it("refuses a commit while other changes are staged", async () => {
+    const { controller, git, host, posted } = setup();
+    await controller.start();
+    vi.mocked(git.hasStaged).mockResolvedValue(true);
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+    expect(git.stage).not.toHaveBeenCalled();
+    expect(host.showError).toHaveBeenCalledWith(expect.stringContaining("already staged"));
+    expect(posted.at(-1)?.type).toBe("review");
+  });
+
+  it("unstages in reverse when the commit fails, and keeps the review", async () => {
+    const { controller, git, host, posted } = setup({ planSource: memorySource(onePlan) });
+    await controller.start();
+    vi.mocked(git.commit).mockRejectedValue(new GitCommandError("x", [], 1, "hook said no"));
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+    expect(vi.mocked(git.unstage).mock.calls.map(([h]) => h.id)).toEqual(["h2", "h1"]);
+    expect(host.showError).toHaveBeenCalledWith("diff-boss: Git failed: hook said no");
+    expect(posted.at(-1)).toMatchObject({ type: "review", state: { stages: [{ committed: false }] } });
+  });
+
+  it("unstages what it staged when a later hunk no longer applies", async () => {
+    const { controller, git, posted } = setup({ planSource: memorySource(onePlan) });
+    await controller.start();
+    vi.mocked(git.checkApplies).mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "drift" });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+    expect(vi.mocked(git.unstage).mock.calls.map(([h]) => h.id)).toEqual(["h1"]);
+    expect(git.commit).not.toHaveBeenCalled();
+    expect(posted.at(-1)).toEqual({ type: "stale" });
   });
 
   describe("host-side guards", () => {
-    it("ignores commit and skip for a stage that is not current", async () => {
-      const { controller, git, posted } = setup();
+    it("ignores a commit with a blank message or an unknown stage", async () => {
+      const { controller, git } = setup();
       await controller.start();
-      const n = posted.length;
-      await controller.handleMessage({ type: "commit", stageIndex: 1, message: "m" });
-      await controller.handleMessage({ type: "skip", stageIndex: 1 });
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "  " });
+      await controller.handleMessage({ type: "commit", stageId: "s9", message: "m" });
+      expect(git.stage).not.toHaveBeenCalled();
       expect(git.commit).not.toHaveBeenCalled();
-      expect(posted.length).toBe(n);
     });
 
     it("ignores a second commit of an already committed stage", async () => {
       const { controller, git } = setup();
       await controller.start();
-      await controller.handleMessage({ type: "commit", stageIndex: 0, message: "m" });
-      await controller.handleMessage({ type: "commit", stageIndex: 0, message: "again" });
-      await controller.handleMessage({ type: "skip", stageIndex: 0 });
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "again" });
       expect(git.commit).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses to discard a committed hunk", async () => {
+      const { controller, git } = setup();
+      await controller.start();
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+      await controller.handleMessage({ type: "requestDiscard", hunkId: "h1" });
+      await controller.handleMessage({ type: "confirmDiscard", hunkId: "h1" });
+      expect(git.discard).not.toHaveBeenCalled();
     });
 
     it("ignores confirmDiscard without a pending request", async () => {
@@ -289,34 +321,6 @@ describe("ReviewController", () => {
       expect(git.discard).not.toHaveBeenCalled();
     });
 
-    it("refuses to discard a staged hunk and says to unstage first", async () => {
-      const { controller, git, host, posted } = setup();
-      await controller.start();
-      await controller.handleMessage({ type: "stageHunk", hunkId: "h1" });
-      await controller.handleMessage({ type: "requestDiscard", hunkId: "h1" });
-      expect(posted.some((m) => m.type === "confirmDiscard")).toBe(false);
-      expect(host.showError).toHaveBeenCalledWith(expect.stringContaining("unstage"));
-      await controller.handleMessage({ type: "confirmDiscard", hunkId: "h1" });
-      expect(git.discard).not.toHaveBeenCalled();
-    });
-
-    it("refuses a confirmed discard if the hunk was staged after the request", async () => {
-      const { controller, git } = setup();
-      await controller.start();
-      await controller.handleMessage({ type: "requestDiscard", hunkId: "h1" });
-      await controller.handleMessage({ type: "stageHunk", hunkId: "h1" });
-      await controller.handleMessage({ type: "confirmDiscard", hunkId: "h1" });
-      expect(git.discard).not.toHaveBeenCalled();
-    });
-  });
-
-  it("keeps the review and shows an error when a git action throws", async () => {
-    const { controller, git, host, posted } = setup();
-    await controller.start();
-    vi.mocked(git.commit).mockRejectedValue(new GitCommandError("x", [], 1, "nothing to commit"));
-    await controller.handleMessage({ type: "commit", stageIndex: 0, message: "m" });
-    expect(host.showError).toHaveBeenCalledWith("diff-boss: Git failed: nothing to commit");
-    expect(posted.at(-1)?.type).toBe("review");
   });
 
   it("opens the file at the first new-side line", async () => {
@@ -330,7 +334,7 @@ describe("ReviewController", () => {
     const { controller, posted, git } = setup();
     await controller.start();
     const n = posted.length;
-    await controller.handleMessage({ type: "stageHunk" });
+    await controller.handleMessage({ type: "commit" });
     await controller.handleMessage(42);
     expect(posted.length).toBe(n);
     expect(git.stage).not.toHaveBeenCalled();
@@ -343,6 +347,32 @@ describe("agent handoff", () => {
     await runGitChecked(["init", "-q"], { cwd: repo });
     expect(await handoffDir(repo)).toBe(join(repo, ".git", "diff-boss"));
     rmSync(repo, { recursive: true, force: true });
+  });
+
+  it("treats a plan as pending until a result answers it", () => {
+    const dir = tmp();
+    expect(isPending(dir)).toBe(false);
+    writeFileSync(join(dir, PLAN_FILE), goodPlan);
+    expect(isPending(dir)).toBe(true);
+    writeFileSync(join(dir, RESULT_FILE), "{}");
+    expect(isPending(dir)).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("finds the work tree a handoff directory belongs to, linked ones included", async () => {
+    const repo = tmp();
+    const linked = join(tmp(), "linked");
+    const run = (args: string[]) => runGitChecked(args, { cwd: repo });
+    await run(["init", "-q"]);
+    await run(["-c", "user.name=t", "-c", "user.email=t@e.st", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x"]);
+    await run(["worktree", "add", "-q", linked]);
+    for (const tree of [repo, linked]) {
+      const dir = await handoffDir(tree);
+      mkdirSync(dir, { recursive: true });
+      expect(await repoForHandoffDir(repo, dir)).toBe(tree);
+    }
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(linked, { recursive: true, force: true });
   });
 
   it("validates the plan file and reports success", async () => {

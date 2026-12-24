@@ -67,7 +67,7 @@ if (names.has('extension/package.json')) {
   try {
     const pkg = JSON.parse(zip.read('extension/package.json').toString('utf8'));
     const events = pkg.activationEvents ?? [];
-    for (const ev of ['onUri']) {
+    for (const ev of ['onStartupFinished']) {
       if (!events.includes(ev)) fail(`package.json activationEvents lacks ${ev}`);
     }
   } catch (e) {

@@ -1,6 +1,6 @@
 # diff-boss: PRD (compressed)
 
-diff-boss is a VS Code extension. The agent session that wrote a set of unstaged changes plans them as conventional-commit stages in reading order, with a plain sentence for each change. diff-boss checks the plan and the developer stages and commits it from inside the editor.
+diff-boss is a VS Code extension. The agent session that wrote a set of unstaged changes plans them as conventional-commit stages in reading order, with a short summary of each change. diff-boss checks the plan and the developer commits it stage by stage from inside the editor.
 
 ## §3 Glossary
 
@@ -9,9 +9,9 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 | **Hunk** | One unstaged change from `git diff`: `{ id, file, status, header, patch }`. `status` is `modified`, `added`, `deleted`, `renamed` or `untracked`. |
 | **Plan** | `{ stages: [{ header, files }] }`, written by the agent session to `<git-dir>/diff-boss/plan.json`. |
 | **Stage** | One conventional commit: a `type(scope): description` header and the files or hunks it claims. |
-| **File key** | A key in a stage's `files`. `path` claims every hunk of the file not claimed elsewhere; `path#n` claims the file's n-th hunk. Its value is the summary, which may be empty. |
+| **File key** | A key in a stage's `files`. `path` claims every hunk of the file not claimed elsewhere; `path#n` claims the file's n-th hunk. Its value is the summary, which may be empty and may hold `- ` bullets or `1. ` steps, one per line. |
 | **Problem** | One validator finding, printed as `✗ <field>: <what to change>`. |
-| **Review session** | One run over a working tree: the hunks collected, the accepted plan, and how far the developer has staged and committed. |
+| **Review session** | One run over a working tree: the hunks collected, the accepted plan, and which stages are committed. |
 
 ## §4 Features
 
@@ -31,7 +31,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 - `path#n` keys claim their hunk first; a `path` key then takes the file's remaining hunks.
 - Hunks no key claims go to a final `chore: unplanned changes` stage. A stage left with no hunks is dropped.
 - The order check applies the hunks in plan order to a scratch copy of the index. A hunk that does not apply fails with `✗ order:`, and the real index is left unchanged.
-- A summary above Flesch–Kincaid grade 8 is accepted and marked "Hard to read".
+- A summary line `Check n: …` becomes a warning on line n of the new file, in the hunk that holds it. A line outside the hunks its key claims fails with `✗ stages[i].files: …`. `Check: …` belongs to the first of those hunks.
 
 ### F3. Show the review view
 
@@ -39,20 +39,24 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 - Each stage shows its header, with its hunks below in plan order.
 - Each hunk card shows the file path, its summary when there is one, and the patch.
 - "Open file" opens the hunk's file at the hunk's first line.
+- A list of the files marks each one once all its changes are committed.
+- Scrolling highlights the stage being read and dims the others.
 
-### F4. Stage, discard and commit from the plan
+### F4. Commit and discard from the plan
 
 **Consequences (testable)**
-- "Stage hunk" adds exactly that hunk to the index, and its card then shows "Staged" with an "Unstage" action.
-- "Unstage" removes exactly that hunk from the index.
+- "Commit" stages exactly the hunks of the stage and creates one commit from them.
+- "Commit" is refused, and nothing is staged, while the index already holds changes.
+- When the commit fails, the index is left as it was.
 - "Discard" removes that hunk's change from the working tree after the developer confirms.
-- The stage's commit message is pre-filled with its header and can be edited. "Commit" creates one commit from what is staged.
-- "Skip" moves to the next stage without committing.
+- The stage's commit message is pre-filled with its header and can be edited.
+- Any stage can be committed, in any order.
 
 ### F5. Launch from an agent session
 
 **Consequences (testable)**
-- The extension contributes no commands or settings and activates only on its URI.
-- Opening `vscode://diff-boss.diff-boss/review?path=<repo>` reads `plan.json`, validates it, opens the review and writes `result.json`: `{ ok: true, stages }` or `{ ok: false, problems }`.
+- The session opens the review when it finishes a series of changes, in place of asking whether to commit, or when the developer asks for it. It doesn't when the developer has told it to commit, or not to.
+- The extension contributes no commands or settings and starts with the editor.
+- A window whose folder holds the repository notices a new `plan.json`, validates it, opens the review and writes `result.json`: `{ ok: true, stages }` or `{ ok: false, problems }`.
 - A path outside the open workspace folders is refused with a message.
 - A launch while a review of the same repository is open rereads the plan in that view.

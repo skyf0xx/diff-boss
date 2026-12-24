@@ -114,6 +114,12 @@ export class GitCliPort implements GitPort {
     await runGitChecked(applyArgs(action, false), { cwd: await this.root(), input: hunk.patch });
   }
 
+  async hasStaged(): Promise<boolean> {
+    const args = [...READ, "diff", "--cached", "--quiet"];
+    const result = await runGitChecked(args, { cwd: await this.root() }, [1]);
+    return result.code === 1;
+  }
+
   async commit(message: string): Promise<void> {
     await runGitChecked(["commit", "-F", "-"], { cwd: await this.root(), input: message });
   }

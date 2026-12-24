@@ -4,7 +4,6 @@ import {
   HunkSchema,
   PlanSchema,
   PlanningInputSchema,
-  ReadabilityWarningSchema,
   ReviewStateSchema,
   STAGE_TYPES,
   WebviewToHostSchema,
@@ -70,15 +69,15 @@ describe("messages", () => {
   const review = {
     type: "review",
     state: {
-      currentStage: 0,
       stages: [
         {
+          id: "s1",
           header: "feat: x",
           commitMessage: "feat: x",
           committed: false,
           hunks: [
-            { id: "a", number: 1, file: "f", status: "added", patch: "+", summary: "S.", staged: false },
-            { id: "b", number: 2, file: "f", status: "added", patch: "+", summary: "S.", staged: true },
+            { id: "a", number: 1, file: "f", status: "added", patch: "+", summary: "S." },
+            { id: "b", number: 2, file: "f", status: "added", patch: "+", summary: "S." },
           ],
         },
       ],
@@ -105,30 +104,15 @@ describe("messages", () => {
   it("parses every webview message", () => {
     for (const m of [
       { type: "ready" },
-      { type: "stageHunk", hunkId: "a" },
-      { type: "unstageHunk", hunkId: "a" },
       { type: "requestDiscard", hunkId: "a" },
       { type: "confirmDiscard", hunkId: "a" },
       { type: "openFile", hunkId: "a" },
-      { type: "commit", stageIndex: 0, message: "feat: x" },
-      { type: "skip", stageIndex: 0 },
+      { type: "commit", stageId: "s1", message: "feat: x" },
       { type: "rerun" },
     ]) {
       expect(WebviewToHostSchema.safeParse(m).success).toBe(true);
     }
-    expect(WebviewToHostSchema.safeParse({ type: "commit", stageIndex: 0 }).success).toBe(false);
+    expect(WebviewToHostSchema.safeParse({ type: "commit", stageId: "s1" }).success).toBe(false);
   });
 
-});
-
-describe("readability warnings", () => {
-  it("parses a warning and an optional grade on a review hunk", () => {
-    expect(ReadabilityWarningSchema.parse({ hunkId: "a1", grade: 8.9 })).toEqual({ hunkId: "a1", grade: 8.9 });
-    expect(ReadabilityWarningSchema.safeParse({ hunkId: "a1" }).success).toBe(false);
-    const hunk = { id: "a1", number: 1, file: "a.ts", status: "modified", patch: "p", summary: "S.", staged: false };
-    const state = (h: object) => ({ currentStage: 0, stages: [{ header: "h", commitMessage: "h", committed: false, hunks: [h] }] });
-    expect(ReviewStateSchema.safeParse(state(hunk)).success).toBe(true);
-    expect(ReviewStateSchema.parse(state({ ...hunk, readabilityGrade: 8.9 })).stages[0]!.hunks[0]!.readabilityGrade).toBe(8.9);
-    expect(ReviewStateSchema.safeParse(state({ ...hunk, readabilityGrade: "high" })).success).toBe(false);
-  });
 });

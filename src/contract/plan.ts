@@ -19,6 +19,7 @@ export const HEADER_LIMIT = 72;
 /**
  * What a planner writes. `files` maps `path` (every hunk of that file not claimed
  * elsewhere) or `path#n` (the file's n-th hunk, from 1) to a summary, which may be empty.
+ * A summary line `Check 12: …` is a warning shown under line 12 of the new file, and `Check: …` one for the whole change.
  */
 export const PlanSchema = z.object({
   stages: z.array(
@@ -30,10 +31,17 @@ export const PlanSchema = z.object({
 });
 export type Plan = z.infer<typeof PlanSchema>;
 
+export const CheckSchema = z.object({
+  /** Line in the new file; absent when the warning is about the whole change. */
+  line: z.number().int().min(1).optional(),
+  text: z.string(),
+});
+export type Check = z.infer<typeof CheckSchema>;
+
 /** A plan resolved to hunk ids, in review order. */
 export interface ResolvedStage {
   header: string;
-  hunks: { id: string; summary: string }[];
+  hunks: { id: string; summary: string; checks?: Check[] }[];
 }
 
 export const UNPLANNED_HEADER = "chore: unplanned changes";

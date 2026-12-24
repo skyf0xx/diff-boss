@@ -3,3 +3,5 @@ dist
 out
 .vscode-test
 *.vsix
+todo.md
+workflow.md

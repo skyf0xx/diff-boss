@@ -8,7 +8,7 @@ import {
   type Problem,
   type ScratchIndex,
 } from "../contract";
-import { buildReviewState, countSyllables, fleschKincaidGrade, validatePlan } from "./index";
+import { buildReviewState, validatePlan } from "./index";
 
 const hunk = (id: string, file: string): Hunk => ({
   id,
@@ -41,29 +41,6 @@ const run = (plan: unknown, idx = fakeIndex()) =>
 const lines = (r: { problems: Problem[] }) => formatProblems(r.problems);
 const shape = (r: Awaited<ReturnType<typeof run>>) =>
   r.stages?.map((s) => [s.header, s.hunks.map((h) => `${h.id}:${h.summary}`)]);
-
-describe("readability", () => {
-  it("counts syllables", () => {
-    expect(countSyllables("cat")).toBe(1);
-    expect(countSyllables("token")).toBe(2);
-    expect(countSyllables("balance")).toBe(2);
-    expect(countSyllables("format")).toBe(2);
-    expect(countSyllables("formatted")).toBe(3);
-    expect(countSyllables("refused")).toBe(2);
-    expect(countSyllables("polymorphic")).toBe(4);
-  });
-
-  it("computes known grades", () => {
-    // 6 words, 6 syllables: 0.39*6 + 11.8*1 - 15.59 = -1.45
-    expect(fleschKincaidGrade("The cat sat on the mat.")).toBeCloseTo(0.39 * 6 + 11.8 - 15.59, 5);
-    expect(fleschKincaidGrade("Cat.")).toBeCloseTo(0.39 + 11.8 - 15.59, 5);
-    expect(fleschKincaidGrade("")).toBeUndefined();
-    const hard =
-      "Refactoring the service to leverage a polymorphic dispatcher necessitates considerable architectural deliberation.";
-    expect(fleschKincaidGrade(hard)!).toBeGreaterThan(8);
-  });
-
-});
 
 describe("validatePlan", () => {
   it("expands a whole file to its hunks, in diff order", async () => {
@@ -116,7 +93,15 @@ describe("validatePlan", () => {
       "✗ stages[0].files: z.ts: no unstaged changes in that file",
       "✗ stages[0].files: a.ts#4: the file has 3 hunks",
       "✗ stages[1].files: b.ts#1 is listed twice",
-      "✗ stages[1].files: c.ts is listed twice, use c.ts#n to split it",
+      "✗ stages[1].files: c.ts is listed twice: the file has 1 hunk, which can't be split. List c.ts once, in one stage",
+    ]);
+  });
+
+  it("says how to fix a split the file doesn't allow, and one it does", async () => {
+    const r = await run({ stages: [{ header: "feat: x", files: { "c.ts#2": "", "a.ts": "" } }, { header: "fix: y", files: { "a.ts": "" } }] });
+    expect(lines(r)).toEqual([
+      "✗ stages[0].files: c.ts#2: the file has 1 hunk, which can't be split. List c.ts once, in one stage",
+      "✗ stages[1].files: a.ts is listed twice, use a.ts#n to split it",
     ]);
   });
 
@@ -125,25 +110,48 @@ describe("validatePlan", () => {
     expect(lines(r)).toEqual(["✗ order: a.ts: a hunk doesn't apply after the ones before it (patch does not apply)"]);
   });
 
-  it("warns on a hard summary and still accepts the plan", async () => {
-    const hard = "Refactoring the service to leverage a polymorphic dispatcher necessitates considerable architectural deliberation.";
-    const r = await run({ stages: [{ header: "refactor: x", files: { "b.ts": hard, "c.ts": "C now works." } }] });
-    expect(r.stages).toBeDefined();
-    expect(r.warnings.map((w) => w.hunkId)).toEqual(["b1"]);
+  describe("check lines", () => {
+    const at = (id: string, file: string, header: string): Hunk => ({ ...hunk(id, file), patch: `--- a\n+++ b\n${header}\n+x\n` });
+    const placed: PlanningInput = {
+      hunks: [at("m1", "m.ts", "@@ -1,2 +1,3 @@"), at("m2", "m.ts", "@@ -20 +21,4 @@ f()"), at("d1", "d.ts", "@@ -1,3 +0,0 @@")],
+      recentCommits: [],
+    };
+    const plan = (files: Record<string, string>) => validatePlan(JSON.stringify({ stages: [{ header: "feat: x", files }] }), placed, fakeIndex());
+
+    it("gives each check to the hunk holding its line, and takes it out of the summary", async () => {
+      const r = await plan({ "m.ts": "Adds `m`.\nCheck 24: last line.\nCheck: whole change.\n- Check line 3: third.", "d.ts": "Check: still used." });
+      expect(r.stages![0]!.hunks).toEqual([
+        { id: "m1", summary: "Adds `m`.", checks: [{ text: "whole change." }, { line: 3, text: "third." }] },
+        { id: "m2", summary: "Adds `m`.", checks: [{ line: 24, text: "last line." }] },
+        { id: "d1", summary: "", checks: [{ text: "still used." }] },
+      ]);
+      expect(buildReviewState(r.stages!, placed.hunks).stages[0]!.hunks[1]!.checks).toEqual([{ line: 24, text: "last line." }]);
+    });
+
+    it("rejects a line outside the change", async () => {
+      expect(lines(await plan({ "m.ts": "Check 10: x.", "d.ts": "Check 2: y." }))).toEqual([
+        '✗ stages[0].files: m.ts: "Check 10:" is outside the change, which covers lines 1-3, 21-24 of the new file',
+        '✗ stages[0].files: d.ts: "Check 2:" names a line, but the change leaves none in the file. Write "Check:"',
+      ]);
+      expect(lines(await plan({ "m.ts#1": "Check 22: x." }))[0]).toContain("covers lines 1-3 of");
+    });
+
+    it("leaves ordinary sentences alone", async () => {
+      const r = await plan({ "m.ts": "Check the token before use." });
+      expect(r.stages![0]!.hunks[0]).toEqual({ id: "m1", summary: "Check the token before use." });
+    });
   });
 });
 
 describe("review state", () => {
-  it("numbers hunks across stages and carries summaries and grades", () => {
+  it("numbers hunks across stages and carries summaries", () => {
     const state = buildReviewState(
       [{ header: "feat: x", hunks: [{ id: "b1", summary: "B." }] }, { header: "fix: y", hunks: [{ id: "a1", summary: "" }] }],
       input.hunks,
-      [{ hunkId: "a1", grade: 9.2 }],
     );
-    expect(state.currentStage).toBe(0);
-    expect(state.stages.map((s) => [s.header, s.commitMessage, s.hunks.map((h) => [h.number, h.file, h.summary, h.readabilityGrade])])).toEqual([
-      ["feat: x", "feat: x", [[1, "b.ts", "B.", undefined]]],
-      ["fix: y", "fix: y", [[2, "a.ts", "", 9.2]]],
+    expect(state.stages.map((s) => [s.header, s.commitMessage, s.hunks.map((h) => [h.number, h.file, h.summary])])).toEqual([
+      ["feat: x", "feat: x", [[1, "b.ts", "B."]]],
+      ["fix: y", "fix: y", [[2, "a.ts", ""]]],
     ]);
   });
 

@@ -1,4 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
+import type { Check } from "../../src/contract";
+import { CheckNote } from "./CheckNote";
 import { highlightLines, type Segment } from "./highlight";
 
 /** Shows the hunk header and body; the file-level diff header is dropped, the card already names the file. */
@@ -133,29 +135,55 @@ function code(text: string, segments: Segment[] | undefined, changed?: [number, 
 
 const SR_LABEL: Record<Kind, string> = { added: "added: ", removed: "removed: ", context: "" };
 
-export function DiffView({ patch, file }: { patch: string; file: string }) {
+interface Props {
+  patch: string;
+  file: string;
+  checks?: readonly Check[];
+  /** Replaces the line number beside the file name, for a whole-file change. */
+  heading?: string;
+  deleted?: boolean;
+  /** Controls at the end of the title bar. */
+  children?: ReactNode;
+}
+
+export function DiffView({ patch, file, checks = [], heading, deleted, children }: Props) {
   const rows = useMemo(() => diffRows(patch), [patch]);
   const segments = useMemo(() => rowSegments(rows, file), [rows, file]);
+  const first = rows[0]?.type === "header" ? rows[0] : undefined;
+  const place = heading ?? (first && first.line !== null ? `Line ${first.line}` : undefined);
   return (
-    <div className="diff" tabIndex={0}>
-      {rows.map((row, i) =>
-        row.type === "header" ? (
-          <div key={i} className="diff-hunk-header">
-            {row.line !== null && <span className="diff-hunk-line">Line {row.line}</span>}
-            {row.context && <span className="diff-hunk-context">{row.context}</span>}
-          </div>
-        ) : (
-          <div key={i} className={`diff-line diff-${row.kind}`}>
-            <span className="diff-no" aria-hidden="true">{row.oldNo ?? ""}</span>
-            <span className="diff-no" aria-hidden="true">{row.newNo ?? ""}</span>
-            <span className="diff-bar" aria-hidden="true" />
-            <span className="diff-code">
-              {SR_LABEL[row.kind] && <span className="sr-only">{SR_LABEL[row.kind]}</span>}
-              {code(row.text, segments[i], row.changed)}
-            </span>
-          </div>
-        ),
-      )}
+    <div className="diff">
+      <div className="diff-bar-top">
+        {deleted ? <del className="diff-file">{file}</del> : <span className="diff-file">{file}</span>}
+        {place && <span className="diff-place">{place}</span>}
+        {first?.context && <span className="diff-hunk-context">{first.context}</span>}
+        <span className="controls">{children}</span>
+      </div>
+      <div className="diff-body" tabIndex={0} role="group" aria-label={`Changes in ${file}`}>
+        {checks.filter((c) => c.line === undefined).map((c, i) => <CheckNote key={i} check={c} />)}
+        {rows.map((row, i) => {
+          const here = row.type === "line" && row.newNo !== null ? checks.filter((c) => c.line === row.newNo) : [];
+          return row === first ? null : row.type === "header" ? (
+            <div key={i} className="diff-hunk-header">
+              {row.line !== null && <span>Line {row.line}</span>}
+              {row.context && <span className="diff-hunk-context">{row.context}</span>}
+            </div>
+          ) : (
+            <Fragment key={i}>
+              <div className={`diff-line diff-${row.kind}${here.length > 0 ? " diff-checked" : ""}`}>
+                <span className="diff-no" aria-hidden="true">{row.oldNo ?? ""}</span>
+                <span className="diff-no" aria-hidden="true">{row.newNo ?? ""}</span>
+                <span className="diff-bar" aria-hidden="true" />
+                <span className="diff-code">
+                  {SR_LABEL[row.kind] && <span className="sr-only">{SR_LABEL[row.kind]}</span>}
+                  {code(row.text, segments[i], row.changed)}
+                </span>
+              </div>
+              {here.map((c, k) => <CheckNote key={k} check={c} />)}
+            </Fragment>
+          );
+        })}
+      </div>
     </div>
   );
 }

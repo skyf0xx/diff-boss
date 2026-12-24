@@ -1,6 +1,6 @@
 import * as assert from "node:assert";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
@@ -86,18 +86,18 @@ suite("diff-boss extension", () => {
     unobserve();
     api?.closePanel();
     api?.overrideWorkspaceFolders(undefined);
+    await api?.watch();
     for (const dir of repos.splice(0)) {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  test("the extension contributes nothing and activates on a link", async () => {
+  test("the extension contributes nothing and activates at startup", async () => {
     const ext = vscode.extensions.getExtension<DiffBossApi>(EXTENSION_ID);
     assert.ok(ext, "extension is installed in the test host");
     const pkg = ext.packageJSON as { contributes?: unknown; activationEvents: string[] };
     assert.strictEqual(pkg.contributes, undefined);
-    assert.deepStrictEqual(pkg.activationEvents, ["onUri"]);
-    assert.strictEqual(ext.isActive, false, "extension loads lazily");
+    assert.deepStrictEqual(pkg.activationEvents, ["onStartupFinished"]);
     api = (await ext.activate()).test;
     unobserve = api.observe((m) => seen.push(m));
   });
@@ -117,22 +117,6 @@ suite("diff-boss extension", () => {
       ["a.txt", "b.txt"],
     );
     assert.strictEqual(state.stages[0]!.hunks[0]!.summary, "One line in the first file changed.");
-    assert.strictEqual(state.currentStage, 0);
-  });
-
-  test("a hard-to-read summary is accepted and carries its reading grade", async () => {
-    const dir = await newRepoInWorkspace();
-    writePlan(dir, {
-      stages: [
-        { header: "feat: a", files: { "a.txt": "Configuration initialization necessitates considerable architectural deliberation." } },
-        { header: "feat: b", files: { "b.txt": "B changed." } },
-      ],
-    });
-    await startReview(dir);
-    assert.ok(!seen.some((m) => m.type === "failed"), "a high grade does not fail the plan");
-    const hunks = lastReview().stages.flatMap((s) => s.hunks);
-    assert.ok((hunks[0]!.readabilityGrade ?? 0) > 8, "the first hunk carries its grade");
-    assert.strictEqual(hunks[1]!.readabilityGrade, undefined);
   });
 
   test("ready replays the current state", async () => {
@@ -143,39 +127,47 @@ suite("diff-boss extension", () => {
     assert.strictEqual(seen.at(-1)?.type, "review");
   });
 
-  test("stage and unstage change the index, and commit creates a commit", async () => {
+  test("commit creates a commit of the chosen stage only", async () => {
     const dir = await newRepoInWorkspace();
     const controller = await startReview(dir);
-    const first = lastReview().stages[0]!.hunks[0]!;
+    const [first, second] = lastReview().stages as [ReviewState["stages"][0], ReviewState["stages"][0]];
 
-    await controller.handleMessage({ type: "stageHunk", hunkId: first.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), first.file);
-    assert.strictEqual(lastReview().stages[0]!.hunks[0]!.staged, true);
+    await controller.handleMessage({ type: "commit", stageId: second.id, message: "fix: edited" });
+    assert.strictEqual(git(dir, "log", "-1", "--format=%s").trim(), "fix: edited");
+    assert.strictEqual(git(dir, "show", "--name-only", "--format=").trim(), "b.txt");
+    assert.strictEqual(git(dir, "diff", "--name-only").trim(), "a.txt");
+    assert.strictEqual(lastReview().stages[1]!.committed, true);
 
-    await controller.handleMessage({ type: "unstageHunk", hunkId: first.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), "");
-    assert.strictEqual(lastReview().stages[0]!.hunks[0]!.staged, false);
-
-    await controller.handleMessage({ type: "stageHunk", hunkId: first.id });
-    await controller.handleMessage({ type: "commit", stageIndex: 0, message: "feat(first): edited message" });
-    assert.strictEqual(git(dir, "log", "-1", "--format=%s").trim(), "feat(first): edited message");
-    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "2");
-    const state = lastReview();
-    assert.strictEqual(state.stages[0]!.committed, true);
-    assert.strictEqual(state.currentStage, 1);
-
-    // The second hunk still stages from its stored patch after the index moved.
-    const second = state.stages[1]!.hunks[0]!;
-    await controller.handleMessage({ type: "stageHunk", hunkId: second.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), second.file);
+    await controller.handleMessage({ type: "commit", stageId: first.id, message: "feat: a" });
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "3");
+    assert.strictEqual(git(dir, "status", "--porcelain").trim(), "");
   });
 
-  test("skip moves to the next stage without committing", async () => {
+  test("a commit is refused while something else is staged", async () => {
     const dir = await newRepoInWorkspace();
     const controller = await startReview(dir);
-    await controller.handleMessage({ type: "skip", stageIndex: 0 });
-    assert.strictEqual(lastReview().currentStage, 1);
+    const stage = lastReview().stages[0]!;
+    git(dir, "add", "b.txt");
+    await controller.handleMessage({ type: "commit", stageId: stage.id, message: "m" });
     assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "1");
+    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), "b.txt");
+  });
+
+  test("a commit rejected by a hook leaves the index as it was", async () => {
+    const dir = await newRepoInWorkspace();
+    const controller = await startReview(dir);
+    const stage = lastReview().stages[0]!;
+    const hook = join(dir, ".git", "hooks", "pre-commit");
+    mkdirSync(join(dir, ".git", "hooks"), { recursive: true });
+    writeFileSync(hook, "#!/bin/sh\nexit 1\n");
+    chmodSync(hook, 0o755);
+    const commit = { type: "commit", stageId: stage.id, message: "m" };
+    await controller.handleMessage(commit);
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "1");
+    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), "");
+    rmSync(hook);
+    await controller.handleMessage(commit);
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "2");
   });
 
   test("discard asks first and reverts after confirm", async () => {
@@ -210,24 +202,25 @@ suite("diff-boss extension", () => {
     assert.strictEqual(readFileSync(path, "utf8"), drifted, "a stale discard changes nothing");
 
     seen.length = 0;
-    await controller.handleMessage({ type: "stageHunk", hunkId: first.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), "", "actions stay refused until rerun");
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "1", "actions stay refused until rerun");
 
     await controller.handleMessage({ type: "rerun" });
     assert.strictEqual(seen[0]?.type, "loading");
     const fresh = lastReview().stages[0]!.hunks[0]!;
-    await controller.handleMessage({ type: "stageHunk", hunkId: fresh.id });
-    assert.strictEqual(git(dir, "diff", "--cached", "--name-only").trim(), fresh.file, "actions work again after rerun");
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "2", "actions work again after rerun");
   });
 
-  test("a change to the index after planning makes the next stage post stale", async () => {
+  test("a hunk committed elsewhere after planning makes its commit post stale", async () => {
     const dir = await newRepoInWorkspace();
     const controller = await startReview(dir);
     const first = lastReview().stages[0]!.hunks[0]!;
-    git(dir, "add", first.file);
+    git(dir, "commit", "-q", "-m", "elsewhere", first.file);
 
-    await controller.handleMessage({ type: "stageHunk", hunkId: first.id });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
     assert.ok(seen.some((m) => m.type === "stale"));
+    assert.strictEqual(git(dir, "log", "-1", "--format=%s").trim(), "elsewhere");
   });
 
   test("rerun starts a fresh session", async () => {
@@ -244,7 +237,7 @@ suite("diff-boss extension", () => {
     const controller = await startReview(dir);
     seen.length = 0;
     await controller.handleMessage({ type: "nope" });
-    await controller.handleMessage({ type: "commit", stageIndex: -1, message: "x" });
+    await controller.handleMessage({ type: "commit", stageId: "s1" });
     assert.deepStrictEqual(seen, []);
   });
 
@@ -261,43 +254,41 @@ suite("diff-boss extension", () => {
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   });
 
-  test("a URI whose path is outside the workspace folders is refused", async () => {
-    const outside = realpathSync(mkdtempSync(join(tmpdir(), "diff-boss-outside-")));
-    mkdirSync(join(outside, "x"), { recursive: true });
-    try {
-      const before = api.panelsCreated();
-      const uri = vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(outside)}`);
-      await api.handleUri(uri);
-      assert.strictEqual(api.panelsCreated(), before);
-      assert.strictEqual(api.controller(), undefined);
-    } finally {
-      rmSync(outside, { recursive: true, force: true });
-    }
-  });
+  const resultOf = (dir: string) => join(dir, ".git", "diff-boss", "result.json");
 
-  test("a URI whose path is a workspace folder starts the review", async () => {
+  async function answered(dir: string): Promise<unknown> {
+    for (let i = 0; i < 100 && !existsSync(resultOf(dir)); i++) await new Promise((r) => setTimeout(r, 100));
+    return JSON.parse(readFileSync(resultOf(dir), "utf8"));
+  }
+
+  test("a path outside the workspace folders is refused", async () => {
     const dir = await newRepoInWorkspace();
-    const uri = vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(dir)}`);
-    await api.handleUri(uri);
-    const controller = api.controller();
-    assert.ok(controller);
-    await controller.idle();
-    assert.strictEqual(lastReview().stages.length, 2);
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "diff-boss-outside-")));
+    repos.push(outside);
+    api.overrideWorkspaceFolders([outside]);
+    const before = api.panelsCreated();
+    assert.strictEqual(await api.launch(dir), undefined);
+    assert.strictEqual(api.panelsCreated(), before);
   });
 
-  test("a URI path with +, %, & and spaces reaches the right repo", async () => {
+  test("a plan already waiting in a folder is reviewed", async () => {
     const dir = await newRepoInWorkspace("c++ 100% a&b");
-    // A clean decoy listed first: if `path` were ignored, the review would run here and fail.
-    const decoy = realpathSync(mkdtempSync(join(tmpdir(), "diff-boss-decoy-")));
-    repos.push(decoy);
-    git(decoy, "init", "-q");
-    api.overrideWorkspaceFolders([decoy, dir]);
-    const uri = vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(dir)}`);
-    await api.handleUri(uri);
-    const controller = api.controller();
-    assert.ok(controller, "the path was accepted");
-    await controller.idle();
-    assert.strictEqual(lastReview().stages.length, 2);
+    await api.watch();
+    assert.deepStrictEqual(await answered(dir), { ok: true, stages: 2 });
+  });
+
+  test("writing a plan opens the review, and writing it again rereads it", async () => {
+    const dir = makeRepo();
+    repos.push(dir);
+    api.overrideWorkspaceFolders([dir]);
+    await api.watch();
+
+    writePlan(dir, { stages: [{ header: "bad", files: {} }] });
+    assert.strictEqual(((await answered(dir)) as { ok: boolean }).ok, false);
+
+    rmSync(resultOf(dir));
+    writePlan(dir);
+    assert.deepStrictEqual(await answered(dir), { ok: true, stages: 2 });
   });
 
   test("a second launch reuses the open panel", async () => {
@@ -305,28 +296,7 @@ suite("diff-boss extension", () => {
     const first = await startReview(dir);
     const before = api.panelsCreated();
     const second = await api.launch(dir);
-    await api.handleUri(vscode.Uri.parse(`vscode://${EXTENSION_ID}/review`));
     assert.strictEqual(second, first);
-    assert.strictEqual(api.panelsCreated(), before);
-  });
-
-  test("the review link validates the plan file and reports the result", async () => {
-    const dir = await newRepoInWorkspace();
-    const result = join(dir, ".git", "diff-boss", "result.json");
-    writePlan(dir, { stages: [{ header: "bad", files: {} }] });
-    await api.handleUri(vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(dir)}`));
-    await api.controller()!.idle();
-    assert.strictEqual(JSON.parse(readFileSync(result, "utf8")).ok, false);
-
-    writePlan(dir);
-    await api.handleUri(vscode.Uri.parse(`vscode://${EXTENSION_ID}/review?path=${encodeURIComponent(dir)}`));
-    await api.controller()!.idle();
-    assert.deepStrictEqual(JSON.parse(readFileSync(result, "utf8")), { ok: true, stages: 2 });
-  });
-
-  test("an unknown link is refused", async () => {
-    const before = api.panelsCreated();
-    await api.handleUri(vscode.Uri.parse(`vscode://${EXTENSION_ID}/prepare`));
     assert.strictEqual(api.panelsCreated(), before);
   });
 });
