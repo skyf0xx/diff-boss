@@ -47,7 +47,7 @@ The plan:
 ```
 
 - A `path` key claims every hunk of that file that no other key claims. A `path#n` key claims the file's n-th hunk.
-- The value is the hunk's summary. It may be empty.
+- The value is the hunk's summary. It may be empty. Lines that start with `- ` show as bullets and lines that start with `1. ` as numbered steps; put `\n` between lines.
 - Hunks no key claims go to a final `chore: unplanned changes` stage.
 
 ## The review view

@@ -1,6 +1,7 @@
 import type { ReviewHunk } from "../../src/contract";
 import { DiffView } from "./DiffView";
 import { hunkElementId } from "./reading";
+import { Summary } from "./Summary";
 
 export interface PendingDiscard {
   hunkId: string;
@@ -24,10 +25,6 @@ const FILE_HEADINGS: Partial<Record<ReviewHunk["status"], string>> = {
   untracked: "New file",
 };
 
-function withCode(text: string) {
-  return text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
-}
-
 export function HunkCard({ hunk, disabled, included, pendingDiscard, ...on }: Props) {
   const confirming = pendingDiscard?.hunkId === hunk.id ? pendingDiscard : undefined;
   return (
@@ -39,7 +36,7 @@ export function HunkCard({ hunk, disabled, included, pendingDiscard, ...on }: Pr
           disabled={disabled}
           onChange={(e) => on.onInclude(hunk.id, e.target.checked)}
         />
-        {hunk.summary ? <span>{withCode(hunk.summary)}</span> : <span className="muted">Include this change</span>}
+        {hunk.summary ? <Summary text={hunk.summary} /> : <span className="muted">Include this change</span>}
       </label>
       <DiffView patch={hunk.patch} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} deleted={hunk.status === "deleted"}>
         {hunk.status === "renamed" && <span className="muted">Renamed</span>}

@@ -9,7 +9,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 | **Hunk** | One unstaged change from `git diff`: `{ id, file, status, header, patch }`. `status` is `modified`, `added`, `deleted`, `renamed` or `untracked`. |
 | **Plan** | `{ stages: [{ header, files }] }`, written by the agent session to `<git-dir>/diff-boss/plan.json`. |
 | **Stage** | One conventional commit: a `type(scope): description` header and the files or hunks it claims. |
-| **File key** | A key in a stage's `files`. `path` claims every hunk of the file not claimed elsewhere; `path#n` claims the file's n-th hunk. Its value is the summary, which may be empty. |
+| **File key** | A key in a stage's `files`. `path` claims every hunk of the file not claimed elsewhere; `path#n` claims the file's n-th hunk. Its value is the summary, which may be empty and may hold `- ` bullets or `1. ` steps, one per line. |
 | **Problem** | One validator finding, printed as `✗ <field>: <what to change>`. |
 | **Review session** | One run over a working tree: the hunks collected, the accepted plan, and which stages are committed. |
 
