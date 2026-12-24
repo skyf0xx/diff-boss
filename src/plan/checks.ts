@@ -1,7 +1,7 @@
 import type { Hunk } from "../contract/hunk";
 import type { Check } from "../contract/plan";
 
-const CHECK_RE = /^\s*(?:[-*]\s+)?Check(?:\s+(?:line\s+)?(\d+))?:\s*(\S.*)$/;
+const CHECK_RE = /^\s*Check(?:\s+(\d+))?:\s*(\S.*)$/;
 
 /** Takes the `Check:` and `Check 12:` lines out of a summary. */
 export function splitChecks(raw: string): { summary: string; checks: Check[] } {

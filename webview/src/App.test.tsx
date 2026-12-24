@@ -118,18 +118,6 @@ describe("summary", () => {
     expect(summary.textContent).toBe("divide rejects zero.");
     expect(summary.querySelector("code")!.textContent).toBe("divide");
   });
-
-  it("shows bullets and numbered steps as lists", () => {
-    const s = state();
-    s.stages[0]!.hunks[0] = { ...s.stages[0]!.hunks[0]!, summary: "Rounds prices.\n- `add` takes text.\n- `sub` flips.\n1. Reads.\n2. Saves." };
-    review(s);
-    const lists = within(card(1)).getAllByRole("list");
-    expect(lists.map((l) => [l.tagName, within(l).getAllByRole("listitem").map((i) => i.textContent)])).toEqual([
-      ["UL", ["add takes text.", "sub flips."]],
-      ["OL", ["Reads.", "Saves."]],
-    ]);
-    expect(within(card(1)).getByText("Rounds prices.").tagName).toBe("P");
-  });
 });
 
 describe("checks", () => {

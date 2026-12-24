@@ -34,14 +34,17 @@ The plan:
 ```json
 {"stages":[
   {"header":"feat(send): show a price chart","files":{
-    "src/chart.ts":"The send screen now draws the token's 30-day price.",
-    "src/send.tsx#2":"The chart now sits under the amount field."
+    "src/chart.ts":"Send now draws the 30-day price.",
+    "src/send.tsx#2":"Moves the chart under the amount field."
   }}
 ]}
 ```
 
 - A `path` key claims every hunk of that file that no other key claims. A `path#n` key claims the file's n-th hunk.
-- The value is the hunk's summary. It may be empty. Lines that start with `- ` show as bullets and lines that start with `1. ` as numbered steps; put `\n` between lines. A line `Check 5: …` is a warning shown in the code under line 5 of the new file; `Check: …` shows above the code. A line number outside the change is a problem.
+- The value is the hunk's summary. It may be empty. A line `Check 5: …` after it is a warning shown in the code under line 5 of the new file; `Check: …` shows above the code. A line number outside the change is a problem.
+- A summary is one sentence: "Verb object.", "Verb object to purpose." or "Object now effect."
+- A warning is one sentence: "Object will effect.", "Object will effect if cause." or "Object will effect without missing thing."
+- Both have up to 14 words in the active voice, with no commas, dashes, colons, semicolons or brackets outside backticks and no joining words such as "so" or "because". Any other wording is a problem.
 - Hunks no key claims go to a final `chore: unplanned changes` stage.
 
 ## The review view

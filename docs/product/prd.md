@@ -9,7 +9,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 | **Hunk** | One unstaged change from `git diff`: `{ id, file, status, header, patch }`. `status` is `modified`, `added`, `deleted`, `renamed` or `untracked`. |
 | **Plan** | `{ stages: [{ header, files }] }`, written by the agent session to `<git-dir>/diff-boss/plan.json`. |
 | **Stage** | One conventional commit: a `type(scope): description` header and the files or hunks it claims. |
-| **File key** | A key in a stage's `files`. `path` claims every hunk of the file not claimed elsewhere; `path#n` claims the file's n-th hunk. Its value is the summary, which may be empty and may hold `- ` bullets or `1. ` steps, one per line. |
+| **File key** | A key in a stage's `files`. `path` claims every hunk of the file not claimed elsewhere; `path#n` claims the file's n-th hunk. Its value is the summary, which may be empty and may be followed by `Check` lines. |
 | **Problem** | One validator finding, printed as `✗ <field>: <what to change>`. |
 | **Review session** | One run over a working tree: the hunks collected, the accepted plan, and which stages are committed. |
 
@@ -32,6 +32,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 - Hunks no key claims go to a final `chore: unplanned changes` stage. A stage left with no hunks is dropped.
 - The order check applies the hunks in plan order to a scratch copy of the index. A hunk that does not apply fails with `✗ order:`, and the real index is left unchanged.
 - A summary line `Check n: …` becomes a warning on line n of the new file, in the hunk that holds it. A line outside the hunks its key claims fails with `✗ stages[i].files: …`. `Check: …` belongs to the first of those hunks.
+- A summary or warning that is not one sentence in an allowed form fails with `✗ stages[i].files: …`, which quotes the sentence and says what to change. `src/plan/sentences.ts` defines the forms.
 
 ### F3. Show the review view
 

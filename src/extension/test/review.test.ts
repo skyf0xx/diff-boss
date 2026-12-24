@@ -38,8 +38,8 @@ function makeRepo(name?: string): string {
 
 const PLAN = {
   stages: [
-    { header: "feat(first): change the first file", files: { "a.txt": "One line in the first file changed." } },
-    { header: "fix(second): change the second file", files: { "b.txt": "One line in the second file changed." } },
+    { header: "feat(first): change the first file", files: { "a.txt": "Changes one line in the first file." } },
+    { header: "fix(second): change the second file", files: { "b.txt": "Changes one line in the second file." } },
   ],
 };
 
@@ -116,7 +116,7 @@ suite("diff-boss extension", () => {
       state.stages.flatMap((s) => s.hunks.map((h) => h.file)).sort(),
       ["a.txt", "b.txt"],
     );
-    assert.strictEqual(state.stages[0]!.hunks[0]!.summary, "One line in the first file changed.");
+    assert.strictEqual(state.stages[0]!.hunks[0]!.summary, "Changes one line in the first file.");
   });
 
   test("ready replays the current state", async () => {

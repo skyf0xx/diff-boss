@@ -13,21 +13,25 @@ Plan: `{"stages":[{"header":"type(scope): description","files":{"path":"summary"
 
 Unrelated changes go in separate stages. A header that needs "and" is two stages. A hunk can't be split: changes a few lines apart share one, so they share a stage. Only use `path#n` when the count is 2 or more. A plain `path` key repeats its summary on every hunk; use `path#n` when hunks need different ones.
 
-Summary: you are telling a colleague what this change is, not reviewing it. They read the code right below.
+Each value is one sentence about the change, or `""` when the header already says it. diff-boss rejects any other form.
 
-- Start with what the change does, in one short phrase under 10 words. That is usually all: "Minor updates to arithmetic."
-- Use `""` when the header already says it.
-- Never list what the diff shows: edited functions, old and new values, added checks, indentation, formatting, file mode.
-- Add a second sentence only for what the diff can't show: a hidden reason or an effect on other code.
-- If the change breaks something, add a line `Check 5: what goes wrong`, where 5 is the line in the new file to show it under. Read the number with `grep -n`. Use `Check:` with no number for a deleted file or the whole change. Write a full sentence with a capital letter. One line per fault, joined with `\n`. Only faults you are sure of.
-- The summary must make sense on its own. No verdicts ("looks wrong", "this is a bug", "more than a move"), and no "this" or "the second one" without a name.
-- Common words, present tense. No task, chat or praise. Backticks for code names; no other markdown.
+| Form | Example |
+| --- | --- |
+| Verb object. | Adds discount codes to checkout. |
+| Verb object to purpose. | Retries failed saves to survive deploys. |
+| Object now effect. | Checkout now accepts discount codes. |
 
-Wrong: "This looks like a bug: subtract(5, 2) now gives -3."
-Right: "Minor updates to arithmetic.\nCheck 6: `subtract` takes its inputs in the wrong order."
-Wrong: "`old` now returns undefined, not null, so this is more than a move."
-Right: "Moves `old` to its own file.\nCheck 3: `old` returns `undefined` in place of `null`."
-Right, with a reason: "Retries failed saves. The server drops the first request after a deploy."
+If the change breaks something, add a line `Check 5: warning` after a `\n`, where 5 is the line in the new file to show it under. Read the number with `grep -n`. Use `Check:` with no number for a deleted file or the whole change. One line per fault, only faults you are sure of, and no fixes.
+
+| Form | Example |
+| --- | --- |
+| Object will effect. | `subtract` will return a negative number. |
+| Object will effect if cause. | Checkout will fail if the code is empty. |
+| Object will effect without missing thing. | The line will render as a table row without a blank line above. |
+
+- Up to 14 words, active voice. No commas, dashes, colons, semicolons or brackets, and no "so", "because" or "which".
+- Say what the change does, not what the diff shows: no edited functions, old and new values, or formatting.
+- Name the thing: no "this" or "it". Common words. Backticks for code names; no other markdown.
 
 Run it with your plan in place of `PLAN`:
 

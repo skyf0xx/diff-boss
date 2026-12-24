@@ -45,20 +45,20 @@ const shape = (r: Awaited<ReturnType<typeof run>>) =>
 describe("validatePlan", () => {
   it("expands a whole file to its hunks, in diff order", async () => {
     const idx = fakeIndex();
-    const r = await run({ stages: [{ header: "feat(a): add a", files: { "a.ts": "A now works.", "b.ts": "" } }, { header: "fix: c", files: { "c.ts": "C." } }] }, idx);
+    const r = await run({ stages: [{ header: "feat(a): add a", files: { "a.ts": "A now works.", "b.ts": "" } }, { header: "fix: c", files: { "c.ts": "Adds c." } }] }, idx);
     expect(r.problems).toEqual([]);
     expect(shape(r)).toEqual([
       ["feat(a): add a", ["a1:A now works.", "a2:A now works.", "a3:A now works.", "b1:"]],
-      ["fix: c", ["c1:C."]],
+      ["fix: c", ["c1:Adds c."]],
     ]);
     expect(idx.calls).toEqual([["a1", "a2", "a3", "b1", "c1"]]);
   });
 
   it("lets path#n claim a hunk before the whole-file key takes the rest", async () => {
-    const r = await run({ stages: [{ header: "feat: a", files: { "a.ts": "Most of a." } }, { header: "test: a", files: { "a.ts#2": "The second.", "b.ts": "" } }] });
+    const r = await run({ stages: [{ header: "feat: a", files: { "a.ts": "Adds most of a." } }, { header: "test: a", files: { "a.ts#2": "Adds the second.", "b.ts": "" } }] });
     expect(shape(r)).toEqual([
-      ["feat: a", ["a1:Most of a.", "a3:Most of a."]],
-      ["test: a", ["a2:The second.", "b1:"]],
+      ["feat: a", ["a1:Adds most of a.", "a3:Adds most of a."]],
+      ["test: a", ["a2:Adds the second.", "b1:"]],
       [UNPLANNED_HEADER, ["c1:"]],
     ]);
   });
@@ -119,26 +119,28 @@ describe("validatePlan", () => {
     const plan = (files: Record<string, string>) => validatePlan(JSON.stringify({ stages: [{ header: "feat: x", files }] }), placed, fakeIndex());
 
     it("gives each check to the hunk holding its line, and takes it out of the summary", async () => {
-      const r = await plan({ "m.ts": "Adds `m`.\nCheck 24: last line.\nCheck: whole change.\n- Check line 3: third.", "d.ts": "Check: still used." });
+      const r = await plan({ "m.ts": "Adds `m` to n.\nCheck 24: Save will fail.\nCheck: Callers will break.\nCheck 3: Load will fail.", "d.ts": "Check: Callers will break." });
       expect(r.stages![0]!.hunks).toEqual([
-        { id: "m1", summary: "Adds `m`.", checks: [{ text: "whole change." }, { line: 3, text: "third." }] },
-        { id: "m2", summary: "Adds `m`.", checks: [{ line: 24, text: "last line." }] },
-        { id: "d1", summary: "", checks: [{ text: "still used." }] },
+        { id: "m1", summary: "Adds `m` to n.", checks: [{ text: "Callers will break." }, { line: 3, text: "Load will fail." }] },
+        { id: "m2", summary: "Adds `m` to n.", checks: [{ line: 24, text: "Save will fail." }] },
+        { id: "d1", summary: "", checks: [{ text: "Callers will break." }] },
       ]);
-      expect(buildReviewState(r.stages!, placed.hunks).stages[0]!.hunks[1]!.checks).toEqual([{ line: 24, text: "last line." }]);
+      expect(buildReviewState(r.stages!, placed.hunks).stages[0]!.hunks[1]!.checks).toEqual([{ line: 24, text: "Save will fail." }]);
     });
 
     it("rejects a line outside the change", async () => {
-      expect(lines(await plan({ "m.ts": "Check 10: x.", "d.ts": "Check 2: y." }))).toEqual([
+      expect(lines(await plan({ "m.ts": "Check 10: Save will fail.", "d.ts": "Check 2: Save will fail." }))).toEqual([
         '✗ stages[0].files: m.ts: "Check 10:" is outside the change, which covers lines 1-3, 21-24 of the new file',
         '✗ stages[0].files: d.ts: "Check 2:" names a line, but the change leaves none in the file. Write "Check:"',
       ]);
-      expect(lines(await plan({ "m.ts#1": "Check 22: x." }))[0]).toContain("covers lines 1-3 of");
+      expect(lines(await plan({ "m.ts#1": "Check 22: Save will fail." }))[0]).toContain("covers lines 1-3 of");
     });
 
-    it("leaves ordinary sentences alone", async () => {
-      const r = await plan({ "m.ts": "Check the token before use." });
-      expect(r.stages![0]!.hunks[0]).toEqual({ id: "m1", summary: "Check the token before use." });
+    it("reports every sentence that isn't in an allowed form", async () => {
+      expect(lines(await plan({ "m.ts": "Adds `m`, a helper.\nCheck 3: Load fails.", "d.ts": "" }))).toEqual([
+        expect.stringMatching(/^✗ stages\[0\]\.files: m\.ts: "Adds `m`, a helper\.": remove ","/),
+        expect.stringMatching(/^✗ stages\[0\]\.files: m\.ts: "Load fails\.": write "Object will effect\."/),
+      ]);
     });
   });
 });
