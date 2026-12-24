@@ -4,7 +4,6 @@ import {
   HunkSchema,
   PlanSchema,
   PlanningInputSchema,
-  ReadabilityWarningSchema,
   ReviewStateSchema,
   STAGE_TYPES,
   WebviewToHostSchema,
@@ -116,16 +115,4 @@ describe("messages", () => {
     expect(WebviewToHostSchema.safeParse({ type: "commit", stageId: "s1", message: "m", hunkIds: [] }).success).toBe(false);
   });
 
-});
-
-describe("readability warnings", () => {
-  it("parses a warning and an optional grade on a review hunk", () => {
-    expect(ReadabilityWarningSchema.parse({ hunkId: "a1", grade: 8.9 })).toEqual({ hunkId: "a1", grade: 8.9 });
-    expect(ReadabilityWarningSchema.safeParse({ hunkId: "a1" }).success).toBe(false);
-    const hunk = { id: "a1", number: 1, file: "a.ts", status: "modified", patch: "p", summary: "S." };
-    const state = (h: object) => ({ stages: [{ id: "s1", header: "h", commitMessage: "h", committed: false, hunks: [h] }] });
-    expect(ReviewStateSchema.safeParse(state(hunk)).success).toBe(true);
-    expect(ReviewStateSchema.parse(state({ ...hunk, readabilityGrade: 8.9 })).stages[0]!.hunks[0]!.readabilityGrade).toBe(8.9);
-    expect(ReviewStateSchema.safeParse(state({ ...hunk, readabilityGrade: "high" })).success).toBe(false);
-  });
 });

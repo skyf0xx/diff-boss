@@ -1,7 +1,6 @@
 import type { ResolvedStage } from "../contract/plan";
 import type { Hunk } from "../contract/hunk";
 import type { ReviewHunk, ReviewState } from "../contract/messages";
-import type { ReadabilityWarning } from "../contract/problem";
 
 export class ReviewStateError extends Error {
   override readonly name = "ReviewStateError";
@@ -11,10 +10,8 @@ export class ReviewStateError extends Error {
 export function buildReviewState(
   stages: readonly ResolvedStage[],
   hunks: readonly Hunk[],
-  warnings: readonly ReadabilityWarning[] = [],
 ): ReviewState {
   const byId = new Map(hunks.map((h) => [h.id, h]));
-  const grades = new Map(warnings.map((w) => [w.hunkId, w.grade]));
   let counter = 0;
   return {
     stages: stages.map((stage, i) => {
@@ -28,7 +25,6 @@ export function buildReviewState(
           status: hunk.status,
           patch: hunk.patch,
           summary: ph.summary,
-          ...(grades.has(ph.id) ? { readabilityGrade: grades.get(ph.id) } : {}),
         };
       });
       return { id: `s${i + 1}`, header: stage.header, hunks: reviewHunks, commitMessage: stage.header, committed: false };

@@ -52,7 +52,7 @@ The plan:
 
 ## The review view
 
-- Each stage starts with its commit message, which you can edit. Below it, each change shows its summary, then the code. The file name and line sit above the code; names in backticks show as code. A new or deleted file says so, and a deleted one has its name struck through. A summary above reading grade 8 shows a **Hard to read** marker.
+- Each stage starts with its commit message, which you can edit. Below it, each change shows its summary, then the code. The file name and line sit above the code; names in backticks show as code. A new or deleted file says so, and a deleted one has its name struck through.
 - Every change starts ticked. **Commit** stages and commits the ticked ones. Unticked changes stay in your working tree, and in the review as their own stage. Stages can be committed in any order, and a committed stage folds to one line.
 - **Commit** is refused while something else is already staged, so nothing joins the commit by surprise. If the commit fails, for example on a hook, the changes are unstaged again.
 - **Discard** removes a change from the working tree after you confirm. **Open file** opens the file at the change; a deleted file has no such button.

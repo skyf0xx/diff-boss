@@ -1,17 +1,12 @@
 import { HEADER_LIMIT, PlanSchema, STAGE_TYPES, UNPLANNED_HEADER } from "../contract/plan";
 import type { Plan, ResolvedStage } from "../contract/plan";
 import type { Hunk, PlanningInput } from "../contract/hunk";
-import type { Problem, ReadabilityWarning } from "../contract/problem";
+import type { Problem } from "../contract/problem";
 import type { ScratchIndex } from "../contract/ports";
-import { fleschKincaidGrade } from "./readability";
-
-export const MAX_GRADE = 8;
 
 export interface ValidationResult {
   stages?: ResolvedStage[];
   problems: Problem[];
-  /** Summaries above the reading-grade limit. They never reject a plan. */
-  warnings: ReadabilityWarning[];
 }
 
 const HEADER_RE = new RegExp(`^(${STAGE_TYPES.join("|")})(\\([a-z0-9-]+\\))?: \\S`);
@@ -22,16 +17,16 @@ export async function validatePlan(
   scratchIndex: ScratchIndex,
 ): Promise<ValidationResult> {
   const parsed = parseJson(rawText);
-  if ("problem" in parsed) return { problems: [parsed.problem], warnings: [] };
+  if ("problem" in parsed) return { problems: [parsed.problem] };
 
   const problems = checkHeaders(parsed.plan);
   const resolved = resolve(parsed.plan, input.hunks);
   problems.push(...resolved.problems);
-  if (problems.length > 0) return { problems, warnings: [] };
+  if (problems.length > 0) return { problems };
 
   const orderProblems = await checkOrder(resolved.stages, input.hunks, scratchIndex);
-  if (orderProblems.length > 0) return { problems: orderProblems, warnings: [] };
-  return { stages: resolved.stages, problems: [], warnings: gradeWarnings(resolved.stages) };
+  if (orderProblems.length > 0) return { problems: orderProblems };
+  return { stages: resolved.stages, problems: [] };
 }
 
 function parseJson(rawText: string): { plan: Plan } | { problem: Problem } {
@@ -123,19 +118,6 @@ function resolve(plan: Plan, hunks: readonly Hunk[]): { stages: ResolvedStage[];
   const rest = hunks.filter((h) => !claimed.has(h.id)).map((h) => ({ id: h.id, summary: "" }));
   if (rest.length > 0) stages.push({ header: UNPLANNED_HEADER, hunks: rest });
   return { stages: stages.filter((s) => s.hunks.length > 0), problems: [] };
-}
-
-function gradeWarnings(stages: readonly ResolvedStage[]): ReadabilityWarning[] {
-  const warnings: ReadabilityWarning[] = [];
-  for (const stage of stages) {
-    for (const h of stage.hunks) {
-      const grade = h.summary.trim() ? fleschKincaidGrade(h.summary.trim()) : undefined;
-      if (grade === undefined) continue;
-      const shown = Math.round(grade * 10) / 10;
-      if (shown > MAX_GRADE) warnings.push({ hunkId: h.id, grade: shown });
-    }
-  }
-  return warnings;
 }
 
 async function checkOrder(stages: readonly ResolvedStage[], hunks: readonly Hunk[], scratchIndex: ScratchIndex): Promise<Problem[]> {

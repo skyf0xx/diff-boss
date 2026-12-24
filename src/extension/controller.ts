@@ -133,9 +133,9 @@ export class ReviewController {
         this.emitView({ type: "failed", problems: outcome.result.problems });
         return;
       }
-      const { stages, warnings } = outcome.result;
+      const { stages } = outcome.result;
       this.hunks = new Map(outcome.input.hunks.map((h) => [h.id, h]));
-      this.state = buildReviewState(stages, outcome.input.hunks, warnings);
+      this.state = buildReviewState(stages, outcome.input.hunks);
       await source.report({ ok: true, stages: stages.length });
       this.emitState();
     } catch (err) {
@@ -153,7 +153,7 @@ export class ReviewController {
     const raw = await source.readPlan();
     const validation = await validatePlan(raw, input, this.deps.scratchIndex);
     const result = validation.stages
-      ? { ok: true as const, stages: validation.stages, warnings: validation.warnings }
+      ? { ok: true as const, stages: validation.stages }
       : { ok: false as const, problems: validation.problems };
     return { input, result };
   }

@@ -119,21 +119,6 @@ suite("diff-boss extension", () => {
     assert.strictEqual(state.stages[0]!.hunks[0]!.summary, "One line in the first file changed.");
   });
 
-  test("a hard-to-read summary is accepted and carries its reading grade", async () => {
-    const dir = await newRepoInWorkspace();
-    writePlan(dir, {
-      stages: [
-        { header: "feat: a", files: { "a.txt": "Configuration initialization necessitates considerable architectural deliberation." } },
-        { header: "feat: b", files: { "b.txt": "B changed." } },
-      ],
-    });
-    await startReview(dir);
-    assert.ok(!seen.some((m) => m.type === "failed"), "a high grade does not fail the plan");
-    const hunks = lastReview().stages.flatMap((s) => s.hunks);
-    assert.ok((hunks[0]!.readabilityGrade ?? 0) > 8, "the first hunk carries its grade");
-    assert.strictEqual(hunks[1]!.readabilityGrade, undefined);
-  });
-
   test("ready replays the current state", async () => {
     const dir = await newRepoInWorkspace();
     const controller = await startReview(dir);

@@ -10,8 +10,6 @@ export const ReviewHunkSchema = z.object({
   status: HunkStatusSchema,
   patch: z.string(),
   summary: z.string(),
-  /** Set when the summary's reading grade is above the limit; the summary is still shown. */
-  readabilityGrade: z.number().optional(),
 });
 export type ReviewHunk = z.infer<typeof ReviewHunkSchema>;
 

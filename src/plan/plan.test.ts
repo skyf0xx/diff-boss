@@ -8,7 +8,7 @@ import {
   type Problem,
   type ScratchIndex,
 } from "../contract";
-import { buildReviewState, countSyllables, fleschKincaidGrade, validatePlan } from "./index";
+import { buildReviewState, validatePlan } from "./index";
 
 const hunk = (id: string, file: string): Hunk => ({
   id,
@@ -41,29 +41,6 @@ const run = (plan: unknown, idx = fakeIndex()) =>
 const lines = (r: { problems: Problem[] }) => formatProblems(r.problems);
 const shape = (r: Awaited<ReturnType<typeof run>>) =>
   r.stages?.map((s) => [s.header, s.hunks.map((h) => `${h.id}:${h.summary}`)]);
-
-describe("readability", () => {
-  it("counts syllables", () => {
-    expect(countSyllables("cat")).toBe(1);
-    expect(countSyllables("token")).toBe(2);
-    expect(countSyllables("balance")).toBe(2);
-    expect(countSyllables("format")).toBe(2);
-    expect(countSyllables("formatted")).toBe(3);
-    expect(countSyllables("refused")).toBe(2);
-    expect(countSyllables("polymorphic")).toBe(4);
-  });
-
-  it("computes known grades", () => {
-    // 6 words, 6 syllables: 0.39*6 + 11.8*1 - 15.59 = -1.45
-    expect(fleschKincaidGrade("The cat sat on the mat.")).toBeCloseTo(0.39 * 6 + 11.8 - 15.59, 5);
-    expect(fleschKincaidGrade("Cat.")).toBeCloseTo(0.39 + 11.8 - 15.59, 5);
-    expect(fleschKincaidGrade("")).toBeUndefined();
-    const hard =
-      "Refactoring the service to leverage a polymorphic dispatcher necessitates considerable architectural deliberation.";
-    expect(fleschKincaidGrade(hard)!).toBeGreaterThan(8);
-  });
-
-});
 
 describe("validatePlan", () => {
   it("expands a whole file to its hunks, in diff order", async () => {
@@ -124,25 +101,17 @@ describe("validatePlan", () => {
     const r = await run({ stages: [{ header: "feat: x", files: { "a.ts": "" } }] }, fakeIndex(["a2"]));
     expect(lines(r)).toEqual(["✗ order: a.ts: a hunk doesn't apply after the ones before it (patch does not apply)"]);
   });
-
-  it("warns on a hard summary and still accepts the plan", async () => {
-    const hard = "Refactoring the service to leverage a polymorphic dispatcher necessitates considerable architectural deliberation.";
-    const r = await run({ stages: [{ header: "refactor: x", files: { "b.ts": hard, "c.ts": "C now works." } }] });
-    expect(r.stages).toBeDefined();
-    expect(r.warnings.map((w) => w.hunkId)).toEqual(["b1"]);
-  });
 });
 
 describe("review state", () => {
-  it("numbers hunks across stages and carries summaries and grades", () => {
+  it("numbers hunks across stages and carries summaries", () => {
     const state = buildReviewState(
       [{ header: "feat: x", hunks: [{ id: "b1", summary: "B." }] }, { header: "fix: y", hunks: [{ id: "a1", summary: "" }] }],
       input.hunks,
-      [{ hunkId: "a1", grade: 9.2 }],
     );
-    expect(state.stages.map((s) => [s.header, s.commitMessage, s.hunks.map((h) => [h.number, h.file, h.summary, h.readabilityGrade])])).toEqual([
-      ["feat: x", "feat: x", [[1, "b.ts", "B.", undefined]]],
-      ["fix: y", "fix: y", [[2, "a.ts", "", 9.2]]],
+    expect(state.stages.map((s) => [s.header, s.commitMessage, s.hunks.map((h) => [h.number, h.file, h.summary])])).toEqual([
+      ["feat: x", "feat: x", [[1, "b.ts", "B."]]],
+      ["fix: y", "fix: y", [[2, "a.ts", ""]]],
     ]);
   });
 

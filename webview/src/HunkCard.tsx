@@ -41,11 +41,6 @@ export function HunkCard({ hunk, disabled, included, pendingDiscard, ...on }: Pr
         />
         {hunk.summary ? <span>{withCode(hunk.summary)}</span> : <span className="muted">Include this change</span>}
       </label>
-      {hunk.readabilityGrade !== undefined && (
-        <p className="readability" title="Reading grade above 8. The summary may use long or uncommon words.">
-          Hard to read · grade {hunk.readabilityGrade.toFixed(1)}
-        </p>
-      )}
       <DiffView patch={hunk.patch} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} deleted={hunk.status === "deleted"}>
         {hunk.status === "renamed" && <span className="muted">Renamed</span>}
         <button type="button" className="quiet" disabled={disabled} onClick={() => on.onRequestDiscard(hunk.id)}>
