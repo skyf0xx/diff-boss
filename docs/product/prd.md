@@ -1,6 +1,6 @@
 # diff-boss: PRD (compressed)
 
-diff-boss is a VS Code extension. The agent session that wrote a set of unstaged changes plans them as conventional-commit stages in reading order, with a plain sentence for each change. diff-boss checks the plan and the developer commits it stage by stage from inside the editor.
+diff-boss is a VS Code extension. The agent session that wrote a set of unstaged changes plans them as conventional-commit stages in reading order, with a short summary of each change. diff-boss checks the plan and the developer commits it stage by stage from inside the editor.
 
 ## §3 Glossary
 

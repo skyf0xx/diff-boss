@@ -1,6 +1,6 @@
 # diff-boss
 
-diff-boss is a VS Code extension for reviewing unstaged Git changes that an AI agent wrote. The agent session that made the changes plans them as conventional-commit stages, with a plain sentence for each change. diff-boss checks the plan and shows a review view where you commit each stage in one click, leaving out or discarding any change.
+diff-boss is a VS Code extension for reviewing unstaged Git changes that an AI agent wrote. The agent session that made the changes plans them as conventional-commit stages, with a short summary of each change. diff-boss checks the plan and shows a review view where you commit each stage in one click, leaving out or discarding any change.
 
 It is not published to the Marketplace. Install it from a `.vsix` you build yourself.
 

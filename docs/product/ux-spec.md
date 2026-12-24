@@ -7,7 +7,7 @@ The developer is deciding whether a change is right and can be committed. The vi
 - The title is "Review unstaged changes".
 - Stages are listed top to bottom in plan order. Each one starts with its commit message, for example `feat(balance): validate token ids`, in an editable field.
 - Under it, each change shows in plan order:
-  - a checkbox, ticked at first, labelled with the summary sentence, or **Include this change** when the plan gives none,
+  - a checkbox, ticked at first, labelled with the summary (a short phrase for the whole change, then a reason the code doesn't show), or **Include this change** when the plan gives none,
   - the code, with added and removed lines, under a small bar with the file path, the line (or **New file** or **File deleted**), **Discard**, and **Open file ↗** unless the file is deleted. Something the change breaks is told in an amber note with a warning icon, under its line, which is tinted. A note about the whole change sits above the code. Amber is used for warnings only, and the summary never repeats the note.
 - Each stage ends with one button: **Commit**, **Commit 2 changes** or **Commit 1 of 2 changes**. It stages and commits the ticked changes, and needs one ticked and a message.
 - A committed stage folds to one line. Changes left out of it follow as an open stage. The highlight moves to the next open stage.

@@ -5,7 +5,7 @@
 - The "Hard to read" marker is gone.
 - The skill counts hunks the way the extension does, so `path#n` keys no longer point past a file's last hunk. The error for a one-hunk file says to list the file once.
 - The bar beside the stage being read slides to the next stage, and the dimming fades with it. Both respect reduced motion.
-- Summaries can hold bullets (`- `) and numbered steps (`1. `).
+- Summaries can hold bullets (`- `) and numbered steps (`1. `). The skill asks for a short phrase per change, a reason only when the diff doesn't show it, and a "Check" line when the change breaks something.
 - `Check 5: …` in a summary shows as an amber note under line 5 of the code. `Check: …` shows above the code. A line outside the change is rejected.
 - The agent session opens the review when it finishes a series of changes, in place of asking whether to commit. "diff-boss this" still works.
 - diff-boss watches for `plan.json` in the repositories open in each window. The `vscode://` link is gone, so a review can't land in the wrong window. The extension starts with the editor.
