@@ -1,6 +1,6 @@
 ---
 name: diff-boss
-description: Open this session's unstaged changes in diff-boss as reviewable conventional-commit stages, planned from this session's own context. Use when the user says "diff-boss this", "diff boss it", "run diff boss" or "open it in diff-boss".
+description: Open this session's unstaged changes in diff-boss as reviewable conventional-commit stages, planned from this session's own context. Use when you finish a series of code changes in a git repository and would otherwise ask whether to commit them; open the review instead of asking. Also use when the user says "diff-boss this", "diff boss it", "run diff boss" or "open it in diff-boss". Don't use while work is unfinished, or when the user has told you to commit yourself or not to commit.
 ---
 
 Plan the changes from what you already know, then run the script once. Don't stage, commit or edit code.
@@ -40,7 +40,7 @@ code "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 for i in $(seq 60); do [ -f "$D/result.json" ] && break; sleep 0.5; done; cat "$D/result.json"
 ```
 
-- `{"ok":true,…}`: tell the user in one line, with the stage headers.
+- `{"ok":true,…}`: tell the user in one line that the review is open to commit from, with the stage headers. Don't also offer to commit.
 - `{"ok":false,"problems":[…]}`: fix what each `✗` line names and run again. After three tries, show the problems.
 - No output: ask the user to run **Developer: Reload Window** in the repo's window and check it is trusted, then run again.
 

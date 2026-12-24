@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The agent session opens the review when it finishes a series of changes, in place of asking whether to commit. "diff-boss this" still works.
 - diff-boss watches for `plan.json` in the repositories open in each window. The `vscode://` link is gone, so a review can't land in the wrong window. The extension starts with the editor.
 - **Commit** stages and commits a stage in one click. Every change starts ticked; an unticked one stays in the working tree and the review. **Stage** and **Unstage** are gone. Stages can be committed in any order.
 - **Commit** is refused while something else is staged, and a failed commit unstages its changes.

@@ -56,6 +56,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 ### F5. Launch from an agent session
 
 **Consequences (testable)**
+- The session opens the review when it finishes a series of changes, in place of asking whether to commit, or when the developer asks for it. It doesn't when the developer has told it to commit, or not to.
 - The extension contributes no commands or settings and starts with the editor.
 - A window whose folder holds the repository notices a new `plan.json`, validates it, opens the review and writes `result.json`: `{ ok: true, stages }` or `{ ok: false, problems }`.
 - A path outside the open workspace folders is refused with a message.

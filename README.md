@@ -23,7 +23,15 @@ Then run **Developer: Reload Window** in VS Code.
 
 ## Start a review
 
-In the Claude Code session that made the changes, say "diff-boss this". The session writes its plan to `.git/diff-boss/plan.json` and opens the repository in VS Code.
+When a Claude Code session finishes a series of changes, it opens the review where it would otherwise ask whether to commit. You can also say "diff-boss this" at any time. If you tell the session to commit the changes itself, it does that instead.
+
+Claude decides when to use a skill from its description, so it can miss the moment. To make it more reliable, add this to your `~/.claude/CLAUDE.md` or a project's `CLAUDE.md`:
+
+```md
+When you finish a series of code changes, run the `diff-boss` skill instead of asking whether to commit.
+```
+
+The session writes its plan to `.git/diff-boss/plan.json` and opens the repository in VS Code.
 
 The window holding the repository notices the plan, validates it, opens the review and writes `.git/diff-boss/result.json`: `{ "ok": true, "stages": n }`, or `{ "ok": false, "problems": [...] }` with one `✗` line per problem for the session to fix.
 

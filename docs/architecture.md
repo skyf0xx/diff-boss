@@ -37,6 +37,8 @@ The pattern is hexagonal. `plan` is the domain and depends only on `contract`. `
 
 ## Agent handoff
 
+The session starts the handoff when it finishes a series of changes, or when the developer asks. The `description` in `agent-skill/SKILL.md` sets when that happens; the extension has no part in it.
+
 1. The session writes `<git-dir>/diff-boss/plan.json` and deletes any old `result.json`.
 2. It opens the repository in VS Code if no window has it. Each window watches the git directory of every repository in its workspace folders, linked worktrees included, so only a window holding the repository responds.
 3. diff-boss collects the hunks, resolves the plan's file keys to them, validates it and opens the review. It writes `result.json`: `{ "ok": true, "stages": n }`, or `{ "ok": false, "problems": [...] }` with the validator's `✗` lines. On failure the session fixes the plan and writes it again. "Rerun review" in the view rereads `plan.json`.
