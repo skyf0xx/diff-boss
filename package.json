@@ -1,19 +1,46 @@
 {
   "name": "diff-boss",
-  "displayName": "diff-boss",
-  "description": "Shows the unstaged changes an agent session planned as conventional-commit stages, then commits each stage from one review view, with any change left out or discarded.",
+  "displayName": "diff-boss: Review AI Changes as Commits",
+  "description": "Review Claude Code's changes and commit them in clean steps: your agent plans conventional commits, you read, discard and commit in one click.",
   "repository": {
     "type": "git",
     "url": "https://github.com/skyf0xx/diff-boss.git"
   },
   "publisher": "diff-boss",
-  "version": "0.2.0",
-  "private": true,
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "version": "0.3.0",
   "type": "commonjs",
   "main": "./dist/extension.js",
   "categories": [
+    "AI",
     "SCM Providers"
   ],
+  "keywords": [
+    "claude code",
+    "claude",
+    "ai",
+    "ai agent",
+    "coding agent",
+    "code review",
+    "ai code review",
+    "review changes",
+    "diff",
+    "git",
+    "commit",
+    "conventional commits",
+    "unstaged changes",
+    "hunk",
+    "source control"
+  ],
+  "galleryBanner": {
+    "color": "#1e2430",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/skyf0xx/diff-boss#readme",
+  "bugs": {
+    "url": "https://github.com/skyf0xx/diff-boss/issues"
+  },
   "activationEvents": [
     "onStartupFinished"
   ],

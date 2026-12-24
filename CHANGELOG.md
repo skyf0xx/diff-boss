@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - The checkbox on each change is gone. **Commit** commits the whole stage and keeps its label. A change with no summary shows only its code, and a summary has an info icon.
 - The "Hard to read" marker is gone.

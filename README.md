@@ -1,25 +1,29 @@
 # diff-boss
 
-diff-boss is a VS Code extension for reviewing unstaged Git changes that an AI agent wrote. The agent session that made the changes plans them as conventional-commit stages, with a short summary of each change. diff-boss checks the plan and shows a review view where you commit each stage in one click, after discarding any change you don't want.
+**Review the changes your AI agent made, then commit them in clean, conventional steps.**
 
-It is not published to the Marketplace. Install it from a `.vsix` you build yourself.
+diff-boss is a VS Code extension for reviewing unstaged Git changes written by Claude Code or another coding agent. The agent session that made the changes plans them as conventional-commit stages, with a short summary of each change. diff-boss checks the plan and shows a review view where you read the diff stage by stage, discard what you don't want and commit each stage in one click.
+
+- **Review by intent, not by file.** Changes are grouped into the commits they belong to, in reading order.
+- **One click per commit.** The commit message is already written, and you can edit it.
+- **Warnings where they matter.** The agent flags what a change breaks, under the line concerned.
+- **No extra AI calls.** The extension calls no model and needs no API key. The plan comes from the session that wrote the code.
 
 ## Requirements
 
 - VS Code 1.90 or later.
-- `git` on your PATH.
+- `git` on your PATH, and the `code` command ([Shell Command: Install 'code' command in PATH](https://code.visualstudio.com/docs/setup/mac)).
 - An agent that can run shell commands, such as Claude Code.
 
 ## Install
 
-```sh
-pnpm install
-pnpm package
-code --install-extension diff-boss.vsix --force
-cp agent-skill/SKILL.md ~/.claude/skills/diff-boss/SKILL.md
-```
+1. Install the extension from the Marketplace.
+2. Install the skill that teaches Claude Code to plan the commits:
 
-Then run **Developer: Reload Window** in VS Code.
+```sh
+mkdir -p ~/.claude/skills/diff-boss
+curl -fsSL https://raw.githubusercontent.com/skyf0xx/diff-boss/main/agent-skill/SKILL.md -o ~/.claude/skills/diff-boss/SKILL.md
+```
 
 ## Start a review
 
@@ -64,6 +68,17 @@ The plan:
 Only unstaged changes are reviewed.
 
 ## Development
+
+To build and install from source:
+
+```sh
+pnpm install
+pnpm package
+code --install-extension diff-boss.vsix --force
+cp agent-skill/SKILL.md ~/.claude/skills/diff-boss/SKILL.md
+```
+
+Then run **Developer: Reload Window** in VS Code.
 
 ```sh
 pnpm build             # bundle the host (dist/extension.js) and the webview (dist/webview/)
