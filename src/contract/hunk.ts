@@ -14,8 +14,17 @@ export const HunkSchema = z.object({
 });
 export type Hunk = z.infer<typeof HunkSchema>;
 
+/** A branch under review and the branch it is compared with. */
+export const BranchSchema = z.object({
+  name: z.string(),
+  base: z.string(),
+});
+export type Branch = z.infer<typeof BranchSchema>;
+
 export const PlanningInputSchema = z.object({
   hunks: z.array(HunkSchema),
+  /** Set when the hunks are a branch's committed changes instead of the unstaged ones. */
+  branch: BranchSchema.optional(),
   context: z.record(z.string(), z.string()).optional(),
   recentCommits: z.array(z.string()),
 });

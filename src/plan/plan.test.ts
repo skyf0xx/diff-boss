@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   UNPLANNED_HEADER,
+  UNPLANNED_TITLE,
   formatProblems,
   type Hunk,
   type HunkApplyResult,
@@ -8,7 +9,7 @@ import {
   type Problem,
   type ScratchIndex,
 } from "../contract";
-import { buildReviewState, validatePlan } from "./index";
+import { buildReviewState, planBase, validatePlan } from "./index";
 
 const hunk = (id: string, file: string): Hunk => ({
   id,
@@ -142,6 +143,47 @@ describe("validatePlan", () => {
         expect.stringMatching(/^✗ stages\[0\]\.files: m\.ts: "Load fails\.": write "Object will effect\."/),
       ]);
     });
+  });
+});
+
+describe("branch plans", () => {
+  const branch = { name: "feat/x", base: "main" };
+  const runBranch = (stages: unknown[], idx = fakeIndex()) =>
+    validatePlan(JSON.stringify({ base: "main", stages }), { ...input, branch }, idx);
+
+  it("keeps the reading order without the order check, and titles the rest plainly", async () => {
+    const idx = fakeIndex(["b1"]);
+    const r = await runBranch([{ header: "Core rule", files: { "b.ts": "Adds b." } }, { header: "Callers", files: { "a.ts": "" } }], idx);
+    expect(shape(r)).toEqual([
+      ["Core rule", ["b1:Adds b."]],
+      ["Callers", ["a1:", "a2:", "a3:"]],
+      [UNPLANNED_TITLE, ["c1:"]],
+    ]);
+    expect(idx.calls).toEqual([]);
+    expect(buildReviewState(r.stages!, input.hunks, branch).branch).toEqual(branch);
+  });
+
+  it("rejects commit headers, long titles and unchanged files, and still checks sentences", async () => {
+    const r = await runBranch([{ header: "feat: x", files: { "z.ts": "" } }, { header: "X".repeat(73), files: { "a.ts": "Adds a, b." } }]);
+    expect(lines(r)).toEqual([
+      expect.stringMatching(/^✗ stages\[0\]\.header: "feat: x" isn't a plain title/),
+      "✗ stages[1].header: 73 characters, the limit is 72",
+      expect.stringMatching(/^✗ stages\[1\]\.files: a\.ts: .*remove ","/),
+      "✗ stages[0].files: z.ts: the branch doesn't change that file",
+    ]);
+  });
+
+  it("points a plan of a clean tree at the base key", async () => {
+    const r = await validatePlan('{"stages":[]}', { hunks: [], recentCommits: [] }, fakeIndex());
+    expect(lines(r)[0]).toMatch(/^✗ changes: nothing is unstaged.*"base"/);
+  });
+
+  it("reads the base, and rejects one git would take as an option", async () => {
+    expect(planBase('{"base":"origin/main","stages":[]}')).toBe("origin/main");
+    expect(planBase('{"stages":[]}')).toBeUndefined();
+    expect(planBase("nope")).toBeUndefined();
+    expect(planBase('{"base":"--all","stages":[]}')).toBeUndefined();
+    expect(lines(await run({ base: "--all", stages: [] }))[0]).toMatch(/wrong at base$/);
   });
 });
 

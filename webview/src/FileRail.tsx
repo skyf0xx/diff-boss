@@ -9,11 +9,13 @@ const KIND_NOTE = { new: " (new file)", deleted: " (file deleted)", edited: "" }
 interface Props {
   stages: readonly ReviewStage[];
   reading: string | undefined;
+  /** Nothing gets committed, so there is no progress to show. */
+  readOnly: boolean;
   onGo(stageId: string, hunkId: string): void;
 }
 
 /** The files of the review, each marked as its changes are committed. */
-export function FileRail({ stages, reading, onGo }: Props) {
+export function FileRail({ stages, reading, readOnly, onGo }: Props) {
   const list = useRef<HTMLElement>(null);
   useEffect(() => {
     const box = list.current;
@@ -42,7 +44,7 @@ export function FileRail({ stages, reading, onGo }: Props) {
                 kind={changeKind(s.hunks)}
                 onClick={() => onGo(s.id, s.hunks[0]!.id)}
               >
-                <span className="rail-name">{shortHeader(s.committed ? s.commitMessage : s.header)}</span>
+                <span className="rail-name">{readOnly ? s.header : shortHeader(s.committed ? s.commitMessage : s.header)}</span>
               </Row>
             ))
           : files.map((f) => {
@@ -59,7 +61,7 @@ export function FileRail({ stages, reading, onGo }: Props) {
                   onClick={() => onGo(f.target.stageId, f.target.hunkId)}
                 >
                   <Name className={`rail-name mono rail-${f.kind}`}>{f.label}</Name>
-                  {f.total > 1 && !done && <Pips done={f.done} total={f.total} />}
+                  {f.total > 1 && !done && !readOnly && <Pips done={f.done} total={f.total} />}
                 </Row>
               );
             })}

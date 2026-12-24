@@ -182,6 +182,42 @@ describe("review state", () => {
   });
 });
 
+describe("branch review", () => {
+  const branch = { name: "feat/x", base: "main" };
+
+  it("shows plain titles and explanations with nothing to commit or discard", async () => {
+    const s = state({ branch });
+    s.stages[0]!.header = "Token rules";
+    s.stages[0]!.hunks[0] = hunk(1, { checks: [{ line: 2, text: "Old tokens will fail." }] });
+    review(s);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Review feat/x");
+    expect(screen.getByText(/compared with main/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Token rules" })).toBeTruthy();
+    expect(screen.getByText("Summary 1.")).toBeTruthy();
+    expect(within(card(1)).getByRole("note").textContent).toContain("Old tokens will fail.");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Commit|Discard/ })).toBeNull();
+    await userEvent.click(within(card(1)).getByRole("button", { name: "Open file ↗" }));
+    expect(sent.at(-1)).toEqual({ type: "openFile", hunkId: "h1" });
+  });
+
+  it("lists files without commit progress", () => {
+    const s = state({ branch });
+    s.stages[0]!.hunks[1]!.file = "src/file1.ts";
+    review(s);
+    const rail = screen.getByRole("navigation", { name: "Files" });
+    expect(rail.textContent).toBe("file1.tsfile3.ts");
+  });
+
+  it("lists the titles of a one-file review unchanged", () => {
+    const s = state({ branch });
+    for (const stage of s.stages) for (const h of stage.hunks) h.file = "src/one.ts";
+    s.stages[0]!.header = "Tokens: new rules";
+    review(s);
+    expect(within(screen.getByRole("navigation", { name: "Files" })).getByText("Tokens: new rules")).toBeTruthy();
+  });
+});
+
 describe("reading", () => {
   const stages = () => screen.getAllByRole("region");
 

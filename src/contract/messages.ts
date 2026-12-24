@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HunkStatusSchema } from "./hunk";
+import { BranchSchema, HunkStatusSchema } from "./hunk";
 import { CheckSchema } from "./plan";
 import { ProblemSchema } from "./problem";
 
@@ -27,6 +27,8 @@ export const ReviewStageSchema = z.object({
 export type ReviewStage = z.infer<typeof ReviewStageSchema>;
 
 export const ReviewStateSchema = z.object({
+  /** Set for a read-only review of a branch: nothing can be committed or discarded. */
+  branch: BranchSchema.optional(),
   stages: z.array(ReviewStageSchema),
 });
 export type ReviewState = z.infer<typeof ReviewStateSchema>;

@@ -520,3 +520,68 @@ describe("quoted paths", () => {
     expect(parseDiff(text)[0]!.file).toBe('we"ird2');
   });
 });
+
+describe("collectBranch", () => {
+  const onBranch = () => {
+    write("a.txt", base);
+    commitAll();
+    sh("checkout", "-q", "-b", "feat/x");
+  };
+
+  it("collects the net change since the branch left its base, across commits", async () => {
+    onBranch();
+    write("a.txt", base.replace("line 2\n", "first try\n"));
+    commitAll("one");
+    write("a.txt", twoEdits);
+    write("new.txt", "n\n");
+    commitAll("two");
+    sh("checkout", "-q", "main");
+    write("main-only.txt", "m\n");
+    commitAll("elsewhere");
+    sh("checkout", "-q", "feat/x");
+
+    const result = await git.collectBranch("main");
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.input.branch).toEqual({ name: "feat/x", base: "main" });
+    expect(result.input.hunks.map((h) => [h.file, h.status])).toEqual([
+      ["a.txt", "modified"],
+      ["a.txt", "modified"],
+      ["new.txt", "added"],
+    ]);
+    expect(result.input.hunks[0]!.patch).not.toContain("first try");
+
+    const skill = readFileSync(new URL("../../agent-skill/SKILL.md", import.meta.url), "utf8");
+    const command = /`(git diff [^`]*BASE\.\.\.HEAD[^`]*<path>[^`]*)`/.exec(skill)![1]!.replace("BASE", "main").replace("<path>", "a.txt");
+    expect(execFileSync("sh", ["-c", command], { cwd: dir, encoding: "utf8" }).trim().split("\n")).toHaveLength(2);
+  });
+
+  it("names a detached HEAD by its commit", async () => {
+    onBranch();
+    write("a.txt", twoEdits);
+    commitAll("one");
+    sh("checkout", "-q", "--detach");
+    const result = await git.collectBranch("main");
+    expect(result).toMatchObject({ ok: true, input: { branch: { name: sh("rev-parse", "HEAD").slice(0, 7) } } });
+  });
+
+  it("refuses main, uncommitted changes, an unknown base and an empty branch", async () => {
+    const reason = async (ref = "main") => {
+      const result = await git.collectBranch(ref);
+      return result.ok ? "ok" : result.reason;
+    };
+    onBranch();
+    expect(await reason()).toContain("changes nothing since it left main");
+    expect(await reason("nope")).toBe("nope is not a branch or commit");
+    write("new.txt", "n\n");
+    expect(await reason()).toContain("unstaged changes");
+    sh("add", "new.txt");
+    expect(await reason()).toContain("staged but not committed");
+    sh("commit", "-q", "-m", "new");
+    expect(await reason()).toBe("ok");
+    sh("checkout", "-q", "main");
+    expect(await reason("feat/x")).toContain("main is checked out");
+    sh("checkout", "-q", "--orphan", "fresh");
+    sh("commit", "-q", "-m", "fresh");
+    expect(await reason()).toContain("shares no history");
+  });
+});

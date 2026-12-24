@@ -60,6 +60,7 @@ export function App({ api }: { api: VsCodeApi }) {
     return () => window.removeEventListener("message", onMessage);
   }, [api]);
 
+  const branch = view.kind === "review" ? view.state.branch : undefined;
   const stages = view.kind === "review" ? view.state.stages : [];
   const open = stages.filter((s) => !s.committed);
   const { reading, read, go } = useReadingStage(open.map((s) => s.id));
@@ -70,9 +71,10 @@ export function App({ api }: { api: VsCodeApi }) {
 
   return (
     <div className="app">
-      <FileRail stages={stages} reading={reading} onGo={go} />
+      <FileRail stages={stages} readOnly={branch !== undefined} reading={reading} onGo={go} />
       <main className="review">
-        <h1>Review unstaged changes</h1>
+        <h1>{branch ? `Review ${branch.name}` : "Review unstaged changes"}</h1>
+        {branch && <p className="muted">All changes on this branch, compared with {branch.base}</p>}
         {stale && (
           <div className="banner" role="alert">
             <span>{STALE_MESSAGE}</span>
@@ -103,6 +105,7 @@ export function App({ api }: { api: VsCodeApi }) {
             stage={stage}
             position={i + 1}
             focus={reading === undefined ? undefined : reading === stage.id ? "reading" : "dimmed"}
+            readOnly={branch !== undefined}
             disabled={stale}
             committing={committing === stage.id}
             pendingDiscard={discard}

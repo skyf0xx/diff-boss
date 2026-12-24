@@ -57,6 +57,7 @@ h1 { font-size: 1.4em; font-weight: 600; }
   color: var(--vscode-input-foreground); background: var(--vscode-input-background);
   border-color: var(--vscode-input-border, var(--vscode-contrastBorder, transparent));
 }
+.stage-title-plain { margin: 0 0 1rem; font-size: 1.25em; font-weight: 600; overflow-wrap: anywhere; }
 .muted { color: var(--vscode-descriptionForeground); }
 .card { margin: 0 0 1.5rem; }
 .card-summary { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0 0 0.6rem; font-size: 1.15em; line-height: 1.45; }
