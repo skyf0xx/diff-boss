@@ -24,7 +24,6 @@ export function App({ api }: { api: VsCodeApi }) {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [stale, setStale] = useState(false);
   const [discard, setDiscard] = useState<PendingDiscard | undefined>();
-  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [committing, setCommitting] = useState<string | undefined>();
 
   const post = useCallback((m: WebviewToHost) => api.postMessage(m), [api]);
@@ -51,7 +50,6 @@ export function App({ api }: { api: VsCodeApi }) {
           break;
         case "loading":
           setView({ kind: "loading" });
-          setExcluded(new Set());
           break;
       }
       setStale(false);
@@ -69,13 +67,6 @@ export function App({ api }: { api: VsCodeApi }) {
   const current = stages.find((s) => s.id === reading);
 
   const rerun = () => post({ type: "rerun" });
-  const include = (hunkId: string, included: boolean) =>
-    setExcluded((before) => {
-      const next = new Set(before);
-      if (included) next.delete(hunkId);
-      else next.add(hunkId);
-      return next;
-    });
 
   return (
     <div className="app">
@@ -114,10 +105,8 @@ export function App({ api }: { api: VsCodeApi }) {
             focus={reading === undefined ? undefined : reading === stage.id ? "reading" : "dimmed"}
             disabled={stale}
             committing={committing === stage.id}
-            excluded={excluded}
             pendingDiscard={discard}
             onRead={() => read(stage.id)}
-            onInclude={include}
             onRequestDiscard={(hunkId) => post({ type: "requestDiscard", hunkId })}
             onConfirmDiscard={(hunkId) => {
               setDiscard(undefined);
@@ -125,9 +114,9 @@ export function App({ api }: { api: VsCodeApi }) {
             }}
             onCancelDiscard={() => setDiscard(undefined)}
             onOpenFile={(hunkId) => post({ type: "openFile", hunkId })}
-            onCommit={(message, hunkIds) => {
+            onCommit={(message) => {
               setCommitting(stage.id);
-              post({ type: "commit", stageId: stage.id, message, hunkIds });
+              post({ type: "commit", stageId: stage.id, message });
             }}
           />
         ))}

@@ -178,7 +178,7 @@ describe("ReviewController", () => {
   it("commits the stored patches and never recollects", async () => {
     const { controller, git } = setup();
     await controller.start();
-    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: ["h1"] });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
     expect(git.stage).toHaveBeenCalledWith(expect.objectContaining({ id: "h1", patch: hunk("h1", "a.ts").patch }));
     expect(git.collect).toHaveBeenCalledTimes(1);
   });
@@ -187,11 +187,11 @@ describe("ReviewController", () => {
     const { controller, git, posted } = setup();
     await controller.start();
     vi.mocked(git.checkApplies).mockResolvedValue({ ok: false, reason: "drift" });
-    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: ["h1"] });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
     expect(posted.at(-1)).toEqual({ type: "stale" });
     expect(git.stage).not.toHaveBeenCalled();
     expect(git.commit).not.toHaveBeenCalled();
-    await controller.handleMessage({ type: "commit", stageId: "s2", message: "m", hunkIds: ["h2"] });
+    await controller.handleMessage({ type: "commit", stageId: "s2", message: "m" });
     expect(git.checkApplies).toHaveBeenCalledTimes(1);
   });
 
@@ -210,7 +210,7 @@ describe("ReviewController", () => {
   it("commits any stage, with the edited message", async () => {
     const { controller, git, posted } = setup();
     await controller.start();
-    await controller.handleMessage({ type: "commit", stageId: "s2", message: "fix(b): edited", hunkIds: ["h2"] });
+    await controller.handleMessage({ type: "commit", stageId: "s2", message: "fix(b): edited" });
     expect(git.stage).toHaveBeenCalledTimes(1);
     expect(git.commit).toHaveBeenCalledWith("fix(b): edited");
     expect(posted.at(-1)).toMatchObject({
@@ -221,28 +221,11 @@ describe("ReviewController", () => {
 
   const onePlan = JSON.stringify({ stages: [{ header: "feat: both", files: { "a.ts": "A.", "b.ts": "B." } }] });
 
-  it("keeps the hunks left out of a commit in an open stage", async () => {
-    const { controller, git, posted } = setup({ planSource: memorySource(onePlan) });
-    await controller.start();
-    await controller.handleMessage({ type: "commit", stageId: "s1", message: "feat: a", hunkIds: ["h1"] });
-    expect(vi.mocked(git.stage).mock.calls.map(([h]) => h.id)).toEqual(["h1"]);
-    expect(posted.at(-1)).toMatchObject({
-      state: {
-        stages: [
-          { id: "s1", committed: true, commitMessage: "feat: a", hunks: [{ id: "h1" }] },
-          { id: "s1+", committed: false, commitMessage: "feat: both", hunks: [{ id: "h2" }] },
-        ],
-      },
-    });
-    await controller.handleMessage({ type: "commit", stageId: "s1+", message: "feat: b", hunkIds: ["h2"] });
-    expect(git.commit).toHaveBeenLastCalledWith("feat: b");
-  });
-
   it("refuses a commit while other changes are staged", async () => {
     const { controller, git, host, posted } = setup();
     await controller.start();
     vi.mocked(git.hasStaged).mockResolvedValue(true);
-    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: ["h1"] });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
     expect(git.stage).not.toHaveBeenCalled();
     expect(host.showError).toHaveBeenCalledWith(expect.stringContaining("already staged"));
     expect(posted.at(-1)?.type).toBe("review");
@@ -252,7 +235,7 @@ describe("ReviewController", () => {
     const { controller, git, host, posted } = setup({ planSource: memorySource(onePlan) });
     await controller.start();
     vi.mocked(git.commit).mockRejectedValue(new GitCommandError("x", [], 1, "hook said no"));
-    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: ["h1", "h2"] });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
     expect(vi.mocked(git.unstage).mock.calls.map(([h]) => h.id)).toEqual(["h2", "h1"]);
     expect(host.showError).toHaveBeenCalledWith("diff-boss: Git failed: hook said no");
     expect(posted.at(-1)).toMatchObject({ type: "review", state: { stages: [{ committed: false }] } });
@@ -262,19 +245,18 @@ describe("ReviewController", () => {
     const { controller, git, posted } = setup({ planSource: memorySource(onePlan) });
     await controller.start();
     vi.mocked(git.checkApplies).mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "drift" });
-    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: ["h1", "h2"] });
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
     expect(vi.mocked(git.unstage).mock.calls.map(([h]) => h.id)).toEqual(["h1"]);
     expect(git.commit).not.toHaveBeenCalled();
     expect(posted.at(-1)).toEqual({ type: "stale" });
   });
 
   describe("host-side guards", () => {
-    it("ignores a commit with a blank message, no hunk of the stage, or an unknown stage", async () => {
+    it("ignores a commit with a blank message or an unknown stage", async () => {
       const { controller, git } = setup();
       await controller.start();
-      await controller.handleMessage({ type: "commit", stageId: "s1", message: "  ", hunkIds: ["h1"] });
-      await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: ["h2"] });
-      await controller.handleMessage({ type: "commit", stageId: "s9", message: "m", hunkIds: ["h1"] });
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "  " });
+      await controller.handleMessage({ type: "commit", stageId: "s9", message: "m" });
       expect(git.stage).not.toHaveBeenCalled();
       expect(git.commit).not.toHaveBeenCalled();
     });
@@ -282,15 +264,15 @@ describe("ReviewController", () => {
     it("ignores a second commit of an already committed stage", async () => {
       const { controller, git } = setup();
       await controller.start();
-      await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: ["h1"] });
-      await controller.handleMessage({ type: "commit", stageId: "s1", message: "again", hunkIds: ["h1"] });
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "again" });
       expect(git.commit).toHaveBeenCalledTimes(1);
     });
 
     it("refuses to discard a committed hunk", async () => {
       const { controller, git } = setup();
       await controller.start();
-      await controller.handleMessage({ type: "commit", stageId: "s1", message: "m", hunkIds: ["h1"] });
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
       await controller.handleMessage({ type: "requestDiscard", hunkId: "h1" });
       await controller.handleMessage({ type: "confirmDiscard", hunkId: "h1" });
       expect(git.discard).not.toHaveBeenCalled();

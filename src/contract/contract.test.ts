@@ -107,12 +107,12 @@ describe("messages", () => {
       { type: "requestDiscard", hunkId: "a" },
       { type: "confirmDiscard", hunkId: "a" },
       { type: "openFile", hunkId: "a" },
-      { type: "commit", stageId: "s1", message: "feat: x", hunkIds: ["a"] },
+      { type: "commit", stageId: "s1", message: "feat: x" },
       { type: "rerun" },
     ]) {
       expect(WebviewToHostSchema.safeParse(m).success).toBe(true);
     }
-    expect(WebviewToHostSchema.safeParse({ type: "commit", stageId: "s1", message: "m", hunkIds: [] }).success).toBe(false);
+    expect(WebviewToHostSchema.safeParse({ type: "commit", stageId: "s1" }).success).toBe(false);
   });
 
 });

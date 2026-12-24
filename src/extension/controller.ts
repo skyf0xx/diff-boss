@@ -86,7 +86,7 @@ export class ReviewController {
       case "openFile":
         return this.enqueueAction(() => this.openFile(msg.hunkId));
       case "commit":
-        return this.enqueueAction(() => this.commit(msg.stageId, msg.message, msg.hunkIds));
+        return this.enqueueAction(() => this.commit(msg.stageId, msg.message));
     }
   }
 
@@ -203,13 +203,11 @@ export class ReviewController {
     await this.deps.host.openFile(`${root}/${hunk.file}`, firstNewLine(hunk.patch));
   }
 
-  /** Commits exactly the chosen hunks. On failure the index is left as it was. */
-  private async commit(stageId: string, message: string, hunkIds: readonly string[]): Promise<void> {
+  /** Commits every hunk of the stage. On failure the index is left as it was. */
+  private async commit(stageId: string, message: string): Promise<void> {
     const state = this.state;
     const stage = state?.stages.find((s) => s.id === stageId);
     if (!state || !stage || stage.committed || this.stale || message.trim() === "") return;
-    const chosen = stage.hunks.filter((h) => hunkIds.includes(h.id));
-    if (chosen.length === 0) return;
     if (await this.deps.git.hasStaged()) {
       throw new Error("other changes are already staged and would join this commit. Commit or unstage them first");
     }
@@ -219,7 +217,7 @@ export class ReviewController {
       for (const hunk of staged.splice(0).reverse()) await this.deps.git.unstage(hunk);
     };
     try {
-      for (const { id } of chosen) {
+      for (const { id } of stage.hunks) {
         const hunk = this.hunkFor(id);
         if (!hunk || !(await this.applies(hunk, "stage"))) return await undo();
         await this.deps.git.stage(hunk);
@@ -231,11 +229,9 @@ export class ReviewController {
       throw err;
     }
 
-    for (const { id } of chosen) this.hunks.delete(id);
-    const left = stage.hunks.filter((h) => !chosen.includes(h));
-    const done = { ...stage, hunks: chosen, commitMessage: message, committed: true };
-    const rest = left.length > 0 ? [{ ...stage, id: `${stage.id}+`, hunks: left }] : [];
-    state.stages.splice(state.stages.indexOf(stage), 1, done, ...rest);
+    for (const { id } of stage.hunks) this.hunks.delete(id);
+    stage.commitMessage = message;
+    stage.committed = true;
     this.emitState();
   }
 }

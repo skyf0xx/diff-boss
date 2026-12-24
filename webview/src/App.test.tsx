@@ -157,13 +157,14 @@ describe("states", () => {
 });
 
 describe("review state", () => {
-  it("renders stages with one editable message, ticked changes and the code", () => {
+  it("renders stages with one editable message, the summaries and the code", () => {
     review();
     const fields = screen.getAllByLabelText("Commit message") as HTMLInputElement[];
     expect(fields.map((f) => f.value)).toEqual(["feat(balance): validate token ids", "fix(ui): align labels"]);
     expect(screen.queryByText("feat(balance): validate token ids")).toBeNull();
     const c1 = card(1);
-    expect((within(c1).getByRole("checkbox", { name: "Summary 1." }) as HTMLInputElement).checked).toBe(true);
+    expect(within(c1).getByText("Summary 1.").closest(".card-summary")!.querySelector(".icon-info")).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
     expect(within(c1).getByText("src/file1.ts")).toBeTruthy();
     expect(within(c1).getByText("Line 1")).toBeTruthy();
     expect(within(c1).queryByText(/diff --git/)).toBeNull();
@@ -173,8 +174,8 @@ describe("review state", () => {
     expect(within(c1).getByText("keep", { exact: false }).closest(".diff-line")?.className).toContain("diff-context");
     expect(within(c1).getByRole("button", { name: "Discard" })).toBeTruthy();
     expect(within(c1).getByRole("button", { name: "Open file ↗" })).toBeTruthy();
-    expect(within(card(3)).getByRole("checkbox", { name: "Include this change" })).toBeTruthy();
-    expect(commitButton(0).textContent).toBe("Commit 2 changes");
+    expect(card(3).querySelector(".card-summary")).toBeNull();
+    expect(commitButton(0).textContent).toBe("Commit");
     expect(commitButton(1).textContent).toBe("Commit");
   });
 
@@ -227,7 +228,7 @@ describe("reading", () => {
   it("highlights a stage that is clicked, and keeps it when the state updates", async () => {
     review();
     layOut(0);
-    await userEvent.click(within(card(3)).getByRole("checkbox"));
+    await userEvent.click(within(card(3)).getByText("new"));
     review();
     expect(stages()[1]!.className).toContain("stage-reading");
   });
@@ -329,22 +330,11 @@ describe("actions", () => {
     expect(commitButton(0).hasAttribute("disabled")).toBe(true);
     await userEvent.type(field, "feat: edited");
     await userEvent.click(commitButton(0));
-    expect(sent.at(-1)).toEqual({ type: "commit", stageId: "s1", message: "feat: edited", hunkIds: ["h1", "h2"] });
-    expect(commitButton(0).textContent).toBe("Committing…");
+    expect(sent.at(-1)).toEqual({ type: "commit", stageId: "s1", message: "feat: edited" });
+    expect(commitButton(0).textContent).toBe("Commit");
     expect(commitButton(0).hasAttribute("disabled")).toBe(true);
     review();
-    expect(commitButton(0).textContent).toBe("Commit 2 changes");
-  });
-
-  it("leaves unticked changes out, and needs one ticked", async () => {
-    review();
-    await userEvent.click(within(card(1)).getByRole("checkbox"));
-    expect(commitButton(0).textContent).toBe("Commit 1 of 2 changes");
-    await userEvent.click(commitButton(0));
-    expect(sent.at(-1)).toMatchObject({ hunkIds: ["h2"] });
-    review();
-    await userEvent.click(within(card(2)).getByRole("checkbox"));
-    expect(commitButton(0).hasAttribute("disabled")).toBe(true);
+    expect(commitButton(0).hasAttribute("disabled")).toBe(false);
   });
 });
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The checkbox on each change is gone. **Commit** commits the whole stage and keeps its label. A change with no summary shows only its code, and a summary has an info icon.
 - The "Hard to read" marker is gone.
 - The skill counts hunks the way the extension does, so `path#n` keys no longer point past a file's last hunk. The error for a one-hunk file says to list the file once.
 - The bar beside the stage being read slides to the next stage, and the dimming fades with it. Both respect reduced motion.
@@ -9,7 +10,7 @@
 - `Check 5: …` in a summary shows as an amber note under line 5 of the code. `Check: …` shows above the code. A line outside the change is rejected.
 - The agent session opens the review when it finishes a series of changes, in place of asking whether to commit. "diff-boss this" still works.
 - diff-boss watches for `plan.json` in the repositories open in each window. The `vscode://` link is gone, so a review can't land in the wrong window. The extension starts with the editor.
-- **Commit** stages and commits a stage in one click. Every change starts ticked; an unticked one stays in the working tree and the review. **Stage** and **Unstage** are gone. Stages can be committed in any order.
+- **Commit** stages and commits a stage in one click. **Stage** and **Unstage** are gone. Stages can be committed in any order.
 - **Commit** is refused while something else is staged, and a failed commit unstages its changes.
 - The files of the review are listed on the left and ticked as their changes are committed. New files are named in green and deleted ones in red.
 - **Skip** is gone. The stage being read is highlighted as you scroll and the others are dimmed. Its left bar is green when it only adds, red when it only removes and blue for both.

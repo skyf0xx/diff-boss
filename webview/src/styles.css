@@ -59,14 +59,15 @@ h1 { font-size: 1.4em; font-weight: 600; }
 }
 .muted { color: var(--vscode-descriptionForeground); }
 .card { margin: 0 0 1.5rem; }
-.card-summary { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0 0 0.6rem; font-size: 1.15em; line-height: 1.45; cursor: pointer; }
-.card-summary input { flex: none; width: 1rem; height: 1rem; margin: 0.25em 0 0; accent-color: var(--vscode-button-background); }
+.card-summary { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0 0 0.6rem; font-size: 1.15em; line-height: 1.45; }
+.icon { flex: none; width: 1.2em; height: 1.2em; margin-top: 0.125em; }
+.icon-info { color: var(--vscode-notificationsInfoIcon-foreground, var(--vscode-editorInfo-foreground, #3794ff)); }
+.icon-warning { color: var(--vscode-editorWarning-foreground, #cca700); }
 .summary { min-width: 0; }
 .summary > * { margin: 0; }
 .summary > * + * { margin-top: 0.35rem; }
 .summary ul, .summary ol { padding-left: 1.25rem; }
 .summary li + li { margin-top: 0.25rem; }
-.card-excluded .diff { opacity: 0.5; }
 .diff {
   border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent)); border-radius: 4px; overflow: hidden;
   background: var(--vscode-textCodeBlock-background, transparent);
@@ -113,7 +114,6 @@ h1 { font-size: 1.4em; font-weight: 600; }
   background: var(--vscode-inputValidation-warningBackground, var(--vscode-editor-background));
   border: 1px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground, #cca700));
 }
-.check svg { flex: none; width: 1.15em; height: 1.15em; margin-top: 0.15em; color: var(--vscode-editorWarning-foreground, #cca700); }
 .check-on-line::before {
   content: ""; position: absolute; top: -5px; left: 5rem; width: 8px; height: 8px; rotate: 45deg;
   background: inherit; border: inherit; border-right: 0; border-bottom: 0;

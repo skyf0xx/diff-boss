@@ -1,5 +1,6 @@
 import type { ReviewHunk } from "../../src/contract";
 import { DiffView } from "./DiffView";
+import { Icon } from "./Icon";
 import { hunkElementId } from "./reading";
 import { Summary } from "./Summary";
 
@@ -11,8 +12,6 @@ interface Props {
   hunk: ReviewHunk;
   disabled: boolean;
   pendingDiscard: PendingDiscard | undefined;
-  included: boolean;
-  onInclude(id: string, included: boolean): void;
   onRequestDiscard(id: string): void;
   onConfirmDiscard(id: string): void;
   onCancelDiscard(): void;
@@ -25,19 +24,16 @@ const FILE_HEADINGS: Partial<Record<ReviewHunk["status"], string>> = {
   untracked: "New file",
 };
 
-export function HunkCard({ hunk, disabled, included, pendingDiscard, ...on }: Props) {
+export function HunkCard({ hunk, disabled, pendingDiscard, ...on }: Props) {
   const confirming = pendingDiscard?.hunkId === hunk.id ? pendingDiscard : undefined;
   return (
-    <article id={hunkElementId(hunk.id)} className={included ? "card" : "card card-excluded"} aria-label={`Hunk ${hunk.number}: ${hunk.file}`}>
-      <label className="card-summary">
-        <input
-          type="checkbox"
-          checked={included}
-          disabled={disabled}
-          onChange={(e) => on.onInclude(hunk.id, e.target.checked)}
-        />
-        {hunk.summary ? <Summary text={hunk.summary} /> : <span className="muted">Include this change</span>}
-      </label>
+    <article id={hunkElementId(hunk.id)} className="card" aria-label={`Hunk ${hunk.number}: ${hunk.file}`}>
+      {hunk.summary && (
+        <div className="card-summary">
+          <Icon name="info" />
+          <Summary text={hunk.summary} />
+        </div>
+      )}
       <DiffView patch={hunk.patch} checks={hunk.checks} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} deleted={hunk.status === "deleted"}>
         {hunk.status === "renamed" && <span className="muted">Renamed</span>}
         <button type="button" className="quiet" disabled={disabled} onClick={() => on.onRequestDiscard(hunk.id)}>

@@ -50,8 +50,6 @@ export const WebviewToHostSchema = z.discriminatedUnion("type", [
     type: z.literal("commit"),
     stageId: z.string(),
     message: z.string(),
-    /** The stage's hunks to commit; the rest stay in the working tree. */
-    hunkIds: z.array(z.string()).min(1),
   }),
   /** Collects the hunks again and rereads the plan. */
   z.object({ type: z.literal("rerun") }),

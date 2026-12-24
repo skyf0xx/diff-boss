@@ -45,8 +45,7 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 ### F4. Commit and discard from the plan
 
 **Consequences (testable)**
-- Every hunk starts ticked. "Commit" stages exactly the ticked hunks of the stage and creates one commit from them.
-- Unticked hunks stay in the working tree and in the review, as an open stage of their own.
+- "Commit" stages exactly the hunks of the stage and creates one commit from them.
 - "Commit" is refused, and nothing is staged, while the index already holds changes.
 - When the commit fails, the index is left as it was.
 - "Discard" removes that hunk's change from the working tree after the developer confirms.

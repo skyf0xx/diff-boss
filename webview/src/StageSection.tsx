@@ -11,20 +11,13 @@ interface Props {
   focus: "reading" | "dimmed" | undefined;
   disabled: boolean;
   committing: boolean;
-  excluded: ReadonlySet<string>;
   pendingDiscard: PendingDiscard | undefined;
-  onInclude(id: string, included: boolean): void;
   onRequestDiscard(id: string): void;
   onConfirmDiscard(id: string): void;
   onCancelDiscard(): void;
   onOpenFile(id: string): void;
-  onCommit(message: string, hunkIds: string[]): void;
+  onCommit(message: string): void;
   onRead(): void;
-}
-
-function commitLabel(chosen: number, total: number): string {
-  if (total === 1) return "Commit";
-  return chosen === total ? `Commit ${total} changes` : `Commit ${chosen} of ${total} changes`;
 }
 
 export function StageSection({
@@ -33,7 +26,6 @@ export function StageSection({
   focus,
   disabled,
   committing,
-  excluded,
   onCommit,
   onRead,
   ...card
@@ -50,7 +42,6 @@ export function StageSection({
     );
   }
 
-  const chosen = stage.hunks.filter((h) => !excluded.has(h.id)).map((h) => h.id);
   const fieldId = `commit-message-${stage.id}`;
   return (
     <section
@@ -76,17 +67,16 @@ export function StageSection({
           key={hunk.id}
           hunk={hunk}
           disabled={disabled || committing}
-          included={!excluded.has(hunk.id)}
           {...card}
         />
       ))}
       <div className="commit-row controls">
         <button
           type="button"
-          disabled={disabled || committing || chosen.length === 0 || message.trim() === ""}
-          onClick={() => onCommit(message, chosen)}
+          disabled={disabled || committing || message.trim() === ""}
+          onClick={() => onCommit(message)}
         >
-          {committing ? "Committing…" : commitLabel(chosen.length, stage.hunks.length)}
+          Commit
         </button>
       </div>
     </section>
