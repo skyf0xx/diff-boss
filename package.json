@@ -1,7 +1,7 @@
 {
   "name": "diff-boss",
-  "displayName": "diff-boss: Review AI Changes as Commits",
-  "description": "Review Claude Code's changes and commit them in clean steps: your agent plans conventional commits, you read, discard and commit in one click.",
+  "displayName": "Diff Boss: AI Code Review for Claude Code",
+  "description": "Review AI-generated code easily. Review and commit changes from Claude Code and other coding agents, grouped into an easy-to-follow order.",
   "repository": {
     "type": "git",
     "url": "https://github.com/skyf0xx/diff-boss.git"
@@ -9,7 +9,7 @@
   "publisher": "diff-boss",
   "license": "MIT",
   "icon": "media/icon.png",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "commonjs",
   "main": "./dist/extension.js",
   "categories": [
@@ -18,14 +18,17 @@
   ],
   "keywords": [
     "claude code",
+    "ai code review",
+    "code review",
     "claude",
-    "ai",
     "ai agent",
     "coding agent",
-    "code review",
-    "ai code review",
+    "agentic coding",
+    "vibe coding",
+    "review ai code",
     "review changes",
-    "diff",
+    "git diff",
+    "diff viewer",
     "git",
     "commit",
     "conventional commits",

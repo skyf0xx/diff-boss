@@ -6,6 +6,7 @@ import { GitCliPort, GitScratchIndex } from "../git";
 import { ReviewController } from "./controller";
 import { FilePlanSource, handoffDir } from "./handoff";
 import { ReviewPanel } from "./panel";
+import { claudeConfigDir, syncSkill } from "./skill";
 import { watchPlans } from "./watch";
 
 export class LaunchRefusedError extends Error {
@@ -67,6 +68,29 @@ interface OpenReview {
   panel: ReviewPanel;
   controller: ReviewController;
   repo: string;
+}
+
+const ADD = "Add skill";
+const NEVER = "Don't ask again";
+
+async function offerSkill(context: vscode.ExtensionContext): Promise<void> {
+  const source = vscode.Uri.joinPath(context.extensionUri, "agent-skill", "SKILL.md").fsPath;
+  const result = await syncSkill({
+    claudeDir: claudeConfigDir(),
+    bundled: await fs.promises.readFile(source, "utf8"),
+    state: context.globalState,
+    ask: async () => {
+      const choice = await vscode.window.showInformationMessage(
+        "Add the Diff Boss skill to Claude Code? It lets you say \"diff boss\" to review unstaged changes.",
+        ADD,
+        NEVER,
+      );
+      return choice === ADD ? "add" : choice === NEVER ? "never" : undefined;
+    },
+  });
+  if (result === "added") {
+    void vscode.window.showInformationMessage('Skill added. Restart Claude Code, then say "diff boss".');
+  }
 }
 
 export function activate(context: vscode.ExtensionContext): DiffBossApi {
@@ -176,6 +200,9 @@ export function activate(context: vscode.ExtensionContext): DiffBossApi {
     },
   );
   void watch();
+  if (context.extensionMode !== vscode.ExtensionMode.Test) {
+    offerSkill(context).catch((err) => showError(`diff-boss: could not add the skill (${errorText(err)})`));
+  }
 
   return {
     test: {

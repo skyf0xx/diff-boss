@@ -23,7 +23,7 @@ diff-boss is a VS Code extension. The agent session that made the changes writes
 | `src/plan` | The validator: resolves `path` and `path#n` keys to hunks, places `Check` lines on their hunks, checks headers, and runs the order check through `ScratchIndex` | `contract` |
 | `agent-skill/` | The Claude Code skill a session follows to write the plan and open the review | — |
 | `webview/` | The review view: stages, hunk cards, discard, open file, commit message, commit, the list of files, and the highlight on the stage being read | `contract` (messages only) |
-| `src/extension` | Activation, the plan watcher, the plan and result files, the webview panel and wiring | everything above; the only module that imports `vscode` |
+| `src/extension` | Activation, the plan watcher, the plan and result files, the skill installer, the webview panel and wiring | everything above; the only module that imports `vscode` |
 
 The pattern is hexagonal. `plan` is the domain and depends only on `contract`. `git` is an adapter that implements `contract` interfaces, and `extension` composes them. Nothing in `plan` imports `git`, `extension` or `vscode`. The webview is a separate runtime, so it talks to the host only through `contract` messages; a direct import fails at runtime.
 
@@ -37,7 +37,7 @@ The pattern is hexagonal. `plan` is the domain and depends only on `contract`. `
 
 ## Agent handoff
 
-The session starts the handoff when it finishes a series of changes, or when the developer asks. The `description` in `agent-skill/SKILL.md` sets when that happens; the extension has no part in it.
+The session starts the handoff when it finishes a series of changes, or when the developer asks. The `description` in `agent-skill/SKILL.md` sets when that happens; the extension only offers to copy the skill into Claude Code's config directory (`src/extension/skill.ts`).
 
 1. The session writes `<git-dir>/diff-boss/plan.json` and deletes any old `result.json`.
 2. It opens the repository in VS Code if no window has it. Each window watches the git directory of every repository in its workspace folders, linked worktrees included, so only a window holding the repository responds.
@@ -49,7 +49,7 @@ A plan is pending while it has no `result.json`. A window reviews pending plans 
 
 ## Packaging
 
-`.vscodeignore` is an allowlist: `package.json`, `dist/extension.js`, `dist/webview/`, README, CHANGELOG and LICENSE. `scripts/check-vsix.mjs` checks the built `.vsix` contains those and nothing from `src/`, `test/`, `docs/` or `node_modules/`. Publishing with `vsce publish` is a manual step.
+`.vscodeignore` is an allowlist: `package.json`, `dist/extension.js`, `dist/webview/`, `agent-skill/SKILL.md`, `media/icon.png`, README, CHANGELOG and LICENSE. `scripts/check-vsix.mjs` checks the built `.vsix` contains the runtime files and nothing from `src/`, `test/`, `docs/` or `node_modules/`. Pushing a version tag runs `.github/workflows/publish.yml`, which tests, packages and publishes to the Marketplace.
 
 ## Open points
 

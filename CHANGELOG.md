@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- The extension offers to add its skill to Claude Code, and keeps the copy it added up to date. A copy you edited is left alone.
+- Saying "diff boss" starts a review.
+- The extension is named "Diff Boss: AI Code Review for Claude Code", and its Marketplace page is shorter and has a screenshot.
+
 ## 0.3.0
 
 - The checkbox on each change is gone. **Commit** commits the whole stage and keeps its label. A change with no summary shows only its code, and a summary has an info icon.
