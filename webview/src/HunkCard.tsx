@@ -10,6 +10,7 @@ export interface PendingDiscard {
 
 interface Props {
   hunk: ReviewHunk;
+  readOnly: boolean;
   disabled: boolean;
   pendingDiscard: PendingDiscard | undefined;
   onRequestDiscard(id: string): void;
@@ -24,7 +25,7 @@ const FILE_HEADINGS: Partial<Record<ReviewHunk["status"], string>> = {
   untracked: "New file",
 };
 
-export function HunkCard({ hunk, disabled, pendingDiscard, ...on }: Props) {
+export function HunkCard({ hunk, readOnly, disabled, pendingDiscard, ...on }: Props) {
   const confirming = pendingDiscard?.hunkId === hunk.id ? pendingDiscard : undefined;
   return (
     <article id={hunkElementId(hunk.id)} className="card" aria-label={`Hunk ${hunk.number}: ${hunk.file}`}>
@@ -36,9 +37,11 @@ export function HunkCard({ hunk, disabled, pendingDiscard, ...on }: Props) {
       )}
       <DiffView patch={hunk.patch} checks={hunk.checks} file={hunk.file} heading={FILE_HEADINGS[hunk.status]} deleted={hunk.status === "deleted"}>
         {hunk.status === "renamed" && <span className="muted">Renamed</span>}
-        <button type="button" className="quiet" disabled={disabled} onClick={() => on.onRequestDiscard(hunk.id)}>
-          Discard
-        </button>
+        {!readOnly && (
+          <button type="button" className="quiet" disabled={disabled} onClick={() => on.onRequestDiscard(hunk.id)}>
+            Discard
+          </button>
+        )}
         {hunk.status !== "deleted" && (
           <button type="button" className="quiet" disabled={disabled} onClick={() => on.onOpenFile(hunk.id)}>
             Open file ↗

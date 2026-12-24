@@ -132,6 +132,10 @@ function setup(over: Partial<ControllerDeps> = {}) {
   const hunks = [hunk("h1", "a.ts"), hunk("h2", "b.ts", "@@ -5,2 +7,3 @@")];
   const git: GitPort = {
     collect: vi.fn(async () => ({ hunks, recentCommits: [] })),
+    collectBranch: vi.fn(async (base: string) => ({
+      ok: true as const,
+      input: { hunks, branch: { name: "feat/x", base }, recentCommits: [] },
+    })),
     recentCommits: vi.fn(async () => []),
     checkApplies: vi.fn(async () => ({ ok: true as const })),
     stage: vi.fn(async () => {}),
@@ -321,6 +325,46 @@ describe("ReviewController", () => {
       expect(git.discard).not.toHaveBeenCalled();
     });
 
+  });
+
+  describe("branch review", () => {
+    const branchPlan = JSON.stringify({ base: "main", stages: [{ header: "Second file first", files: { "b.ts": "Changes b." } }] });
+
+    it("reviews the branch when the plan names a base", async () => {
+      const planSource = memorySource(branchPlan);
+      const { controller, git, posted } = setup({ planSource });
+      await controller.start();
+      expect(git.collectBranch).toHaveBeenCalledWith("main");
+      expect(git.collect).not.toHaveBeenCalled();
+      expect(posted.at(-1)).toMatchObject({
+        type: "review",
+        state: { branch: { name: "feat/x", base: "main" }, stages: [{ header: "Second file first" }, { header: "Other changes" }] },
+      });
+      expect(planSource.reports).toEqual([{ ok: true, stages: 2 }]);
+    });
+
+    it("never commits or discards, but opens files", async () => {
+      const { controller, git, host } = setup({ planSource: memorySource(branchPlan) });
+      await controller.start();
+      await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+      await controller.handleMessage({ type: "requestDiscard", hunkId: "h1" });
+      await controller.handleMessage({ type: "confirmDiscard", hunkId: "h1" });
+      expect(git.stage).not.toHaveBeenCalled();
+      expect(git.commit).not.toHaveBeenCalled();
+      expect(git.discard).not.toHaveBeenCalled();
+      await controller.handleMessage({ type: "openFile", hunkId: "h2" });
+      expect(host.openFile).toHaveBeenCalledWith("/repo/b.ts", 7);
+    });
+
+    it("reports why a branch can't be reviewed", async () => {
+      const planSource = memorySource(branchPlan);
+      const { controller, git, posted } = setup({ planSource });
+      vi.mocked(git.collectBranch).mockResolvedValue({ ok: false, reason: "main is checked out" });
+      await controller.start();
+      const problems = [{ field: "base", message: "main is checked out" }];
+      expect(planSource.reports).toEqual([{ ok: false, problems }]);
+      expect(posted.at(-1)).toEqual({ type: "failed", problems });
+    });
   });
 
   it("opens the file at the first new-side line", async () => {

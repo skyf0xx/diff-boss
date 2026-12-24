@@ -1,5 +1,5 @@
 import type { ResolvedStage } from "../contract/plan";
-import type { Hunk } from "../contract/hunk";
+import type { Branch, Hunk } from "../contract/hunk";
 import type { ReviewHunk, ReviewState } from "../contract/messages";
 
 export class ReviewStateError extends Error {
@@ -10,10 +10,12 @@ export class ReviewStateError extends Error {
 export function buildReviewState(
   stages: readonly ResolvedStage[],
   hunks: readonly Hunk[],
+  branch?: Branch,
 ): ReviewState {
   const byId = new Map(hunks.map((h) => [h.id, h]));
   let counter = 0;
   return {
+    ...(branch ? { branch } : {}),
     stages: stages.map((stage, i) => {
       const reviewHunks: ReviewHunk[] = stage.hunks.map((ph) => {
         const hunk = byId.get(ph.id);

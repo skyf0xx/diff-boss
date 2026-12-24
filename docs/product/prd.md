@@ -1,14 +1,15 @@
 # diff-boss: PRD (compressed)
 
-diff-boss is a VS Code extension. The agent session that wrote a set of unstaged changes plans them as conventional-commit stages in reading order, with a short summary of each change. diff-boss checks the plan and the developer commits it stage by stage from inside the editor.
+diff-boss is a VS Code extension. The agent session that wrote a set of unstaged changes plans them as conventional-commit stages in reading order, with a short summary of each change. diff-boss checks the plan and the developer commits it stage by stage from inside the editor. When nothing is uncommitted on a feature branch, the session plans the whole branch as a read-only walkthrough instead.
 
 ## §3 Glossary
 
 | Term | Meaning |
 | --- | --- |
-| **Hunk** | One unstaged change from `git diff`: `{ id, file, status, header, patch }`. `status` is `modified`, `added`, `deleted`, `renamed` or `untracked`. |
-| **Plan** | `{ stages: [{ header, files }] }`, written by the agent session to `<git-dir>/diff-boss/plan.json`. |
-| **Stage** | One conventional commit: a `type(scope): description` header and the files or hunks it claims. |
+| **Hunk** | One change from `git diff`, unstaged or on the branch under review: `{ id, file, status, header, patch }`. `status` is `modified`, `added`, `deleted`, `renamed` or `untracked`. |
+| **Plan** | `{ base?, stages: [{ header, files }] }`, written by the agent session to `<git-dir>/diff-boss/plan.json`. |
+| **Stage** | One conventional commit: a `type(scope): description` header and the files or hunks it claims. In a branch review, one step in understanding the branch, with a plain title. |
+| **Branch review** | A read-only review of what a branch changed since it left `base`. |
 | **File key** | A key in a stage's `files`. `path` claims every hunk of the file not claimed elsewhere; `path#n` claims the file's n-th hunk. Its value is the summary, which may be empty and may be followed by `Check` lines. |
 | **Problem** | One validator finding, printed as `✗ <field>: <what to change>`. |
 | **Review session** | One run over a working tree: the hunks collected, the accepted plan, and which stages are committed. |
@@ -61,3 +62,13 @@ diff-boss is a VS Code extension. The agent session that wrote a set of unstaged
 - A window whose folder holds the repository notices a new `plan.json`, validates it, opens the review and writes `result.json`: `{ ok: true, stages }` or `{ ok: false, problems }`.
 - A path outside the open workspace folders is refused with a message.
 - A launch while a review of the same repository is open rereads the plan in that view.
+
+### F6. Review a branch
+
+**Consequences (testable)**
+- A plan with `base` shows the net change from the merge base of `base` and `HEAD`, in plan order whatever the commit order.
+- It fails with `✗ base: …` on `main` or `master`, with uncommitted changes, when `base` is unknown or shares no history with the branch, and when the branch changes nothing.
+- A plan without `base` fails with `✗ changes: …` when nothing is unstaged.
+- A header that starts with no capital letter or digit, or is over 72 characters, fails with `✗ stages[i].header: …`. File keys, summaries and `Check` lines follow F2. There is no order check.
+- Hunks no key claims go to a final "Other changes" stage.
+- The view has no commit messages, **Commit** or **Discard**, and the host ignores those messages.

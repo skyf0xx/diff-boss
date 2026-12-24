@@ -9,6 +9,8 @@ interface Props {
   position: number;
   /** Undefined when no stage is singled out. */
   focus: "reading" | "dimmed" | undefined;
+  /** Shows a plain title, with nothing to commit or discard. */
+  readOnly: boolean;
   disabled: boolean;
   committing: boolean;
   pendingDiscard: PendingDiscard | undefined;
@@ -24,6 +26,7 @@ export function StageSection({
   stage,
   position,
   focus,
+  readOnly,
   disabled,
   committing,
   onCommit,
@@ -52,33 +55,40 @@ export function StageSection({
       onPointerDown={onRead}
       onFocus={onRead}
     >
-      <h2 className="stage-title">
-        <label className="sr-only" htmlFor={fieldId}>Commit message</label>
-        <input
-          id={fieldId}
-          type="text"
-          value={message}
-          disabled={disabled || committing}
-          onChange={(e) => setMessage(e.target.value)}
-        />
-      </h2>
+      {readOnly ? (
+        <h2 className="stage-title-plain">{stage.header}</h2>
+      ) : (
+        <h2 className="stage-title">
+          <label className="sr-only" htmlFor={fieldId}>Commit message</label>
+          <input
+            id={fieldId}
+            type="text"
+            value={message}
+            disabled={disabled || committing}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+        </h2>
+      )}
       {stage.hunks.map((hunk) => (
         <HunkCard
           key={hunk.id}
           hunk={hunk}
+          readOnly={readOnly}
           disabled={disabled || committing}
           {...card}
         />
       ))}
-      <div className="commit-row controls">
-        <button
-          type="button"
-          disabled={disabled || committing || message.trim() === ""}
-          onClick={() => onCommit(message)}
-        >
-          Commit
-        </button>
-      </div>
+      {!readOnly && (
+        <div className="commit-row controls">
+          <button
+            type="button"
+            disabled={disabled || committing || message.trim() === ""}
+            onClick={() => onCommit(message)}
+          >
+            Commit
+          </button>
+        </div>
+      )}
     </section>
   );
 }

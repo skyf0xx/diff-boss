@@ -19,8 +19,8 @@ diff-boss is a VS Code extension. The agent session that made the changes writes
 | Directory | Owns | Depends on |
 | --- | --- | --- |
 | `src/contract` | `Hunk`, `Plan`, `ResolvedStage` and `Problem` types and zod schemas; the `GitPort` and `ScratchIndex` interfaces; the host ↔ webview message types | nothing |
-| `src/git` | Hunk collection with stable ids (a hash of path, header and patch), recent commits; stage, unstage, discard, commit; scratch-index apply | `contract` |
-| `src/plan` | The validator: resolves `path` and `path#n` keys to hunks, places `Check` lines on their hunks, checks headers and sentence forms, and runs the order check through `ScratchIndex` | `contract` |
+| `src/git` | Hunk collection with stable ids (a hash of path, header and patch), a branch's changes since its base, recent commits; stage, unstage, discard, commit; scratch-index apply | `contract` |
+| `src/plan` | The validator: resolves `path` and `path#n` keys to hunks, places `Check` lines on their hunks, checks headers and sentence forms, and runs the order check through `ScratchIndex` for plans of unstaged changes | `contract` |
 | `agent-skill/` | The Claude Code skill a session follows to write the plan and open the review | — |
 | `webview/` | The review view: stages, hunk cards, discard, open file, commit message, commit, the list of files, and the highlight on the stage being read | `contract` (messages only) |
 | `src/extension` | Activation, the plan watcher, the plan and result files, the skill installer, the webview panel and wiring | everything above; the only module that imports `vscode` |
@@ -42,6 +42,8 @@ The session starts the handoff when it finishes a series of changes, or when the
 1. The session writes `<git-dir>/diff-boss/plan.json` and deletes any old `result.json`.
 2. It opens the repository in VS Code if no window has it. Each window watches the git directory of every repository in its workspace folders, linked worktrees included, so only a window holding the repository responds.
 3. diff-boss collects the hunks, resolves the plan's file keys to them, validates it and opens the review. It writes `result.json`: `{ "ok": true, "stages": n }`, or `{ "ok": false, "problems": [...] }` with the validator's `✗` lines. On failure the session fixes the plan and writes it again. "Rerun review" in the view rereads `plan.json`.
+
+A plan with a `base` is a branch review. diff-boss collects the diff from the merge base of `base` and `HEAD`, and `ReviewState.branch` is set. The webview then shows no commit or discard controls and the controller refuses both. The session names the base, so the hunks it counts for `path#n` keys are the ones diff-boss collects.
 
 A plan is pending while it has no `result.json`. A window reviews pending plans when it starts, and each plan written after that. If a review is already open for the same repository, a new plan is read into it; a review open for another repository is closed first. Both files are written through a temp file and a rename, so neither side reads a partial file.
 

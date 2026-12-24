@@ -1,10 +1,11 @@
 import { stat } from "node:fs/promises";
 import type { Hunk, PlanningInput } from "../contract/hunk";
-import type { ApplyResult, GitPort, HunkAction } from "../contract/ports";
+import type { ApplyResult, BranchResult, GitPort, HunkAction } from "../contract/ports";
 import { commandError, runGit, runGitChecked, type RunResult } from "./exec";
 import { parseDiff } from "./parse";
 
 const DEFAULT_RECENT_COMMITS = 10;
+const MAIN_BRANCHES = ["main", "master"];
 
 const READ = ["--no-optional-locks", "-c", "core.quotepath=false"] as const;
 const DIFF_FLAGS = [
@@ -66,6 +67,36 @@ export class GitCliPort implements GitPort {
       hunks.push(...(await this.untrackedHunks(cwd, file)));
     }
     return { hunks, recentCommits: await this.recentCommits() };
+  }
+
+  async collectBranch(base: string): Promise<BranchResult> {
+    const cwd = await this.root();
+    const refuse = (reason: string): BranchResult => ({ ok: false, reason });
+
+    const current = (await runGit([...READ, "symbolic-ref", "--quiet", "--short", "HEAD"], { cwd })).stdout.trim();
+    if (MAIN_BRANCHES.includes(current)) return refuse(`${current} is checked out, so there is no branch to review`);
+    if ((await this.collect()).hunks.length > 0) {
+      return refuse('there are unstaged changes to review first. Leave out "base" and plan those');
+    }
+    if (await this.hasStaged()) return refuse("changes are staged but not committed. Ask the user to commit or unstage them");
+
+    const [head, target] = await Promise.all(["HEAD", base].map((ref) => this.commitOf(ref)));
+    if (!head) return refuse("the branch has no commits");
+    if (!target) return refuse(`${base} is not a branch or commit`);
+    const fork = await runGitChecked([...READ, "merge-base", target, head], { cwd }, [1]);
+    if (fork.code === 1) return refuse(`the branch shares no history with ${base}`);
+
+    const diff = await runGitChecked([...READ, ...DIFF_FLAGS, fork.stdout.trim(), head], { cwd });
+    const hunks = parseDiff(diff.stdout);
+    if (hunks.length === 0) return refuse(`the branch changes nothing since it left ${base}`);
+    const branch = { name: current || head.slice(0, 7), base };
+    return { ok: true, input: { hunks, branch, recentCommits: await this.recentCommits() } };
+  }
+
+  private async commitOf(ref: string): Promise<string | undefined> {
+    const args = [...READ, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`];
+    const result = await runGit(args, { cwd: await this.root() });
+    return result.code === 0 ? result.stdout.trim() : undefined;
   }
 
   private async untrackedHunks(cwd: string, file: string): Promise<Hunk[]> {

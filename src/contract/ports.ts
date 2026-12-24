@@ -17,6 +17,8 @@ export type ApplyResult = { ok: true } | { ok: false; reason: string };
 
 export type HunkApplyResult = { id: string } & ApplyResult;
 
+export type BranchResult = { ok: true; input: PlanningInput } | { ok: false; reason: string };
+
 export type HunkAction = "stage" | "unstage" | "discard";
 
 export interface ScratchIndex {
@@ -30,6 +32,8 @@ export interface ScratchIndex {
 
 export interface GitPort {
   collect(): Promise<PlanningInput>;
+  /** Collects what the current branch changed since it left `base`. Refused on main or with uncommitted changes. */
+  collectBranch(base: string): Promise<BranchResult>;
   recentCommits(limit?: number): Promise<string[]>;
   /** Checks that the action's `git apply --check` would succeed now. */
   checkApplies(hunk: Hunk, action: HunkAction): Promise<ApplyResult>;

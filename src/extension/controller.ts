@@ -4,7 +4,7 @@ import type { Hunk } from "../contract/hunk";
 import { WebviewToHostSchema } from "../contract/messages";
 import type { HostToWebview, ReviewState } from "../contract/messages";
 import type { Problem } from "../contract/problem";
-import { buildReviewState, validatePlan } from "../plan";
+import { buildReviewState, planBase, validatePlan } from "../plan";
 import { firstNewLine } from "./hunk-location";
 
 export interface ControllerHost {
@@ -128,14 +128,14 @@ export class ReviewController {
     try {
       const outcome = await this.validateFrom(source);
       if (run !== this.generation) return;
-      if (!outcome.result.ok) {
-        await source.report({ ok: false, problems: outcome.result.problems });
-        this.emitView({ type: "failed", problems: outcome.result.problems });
+      if (!outcome.ok) {
+        await source.report({ ok: false, problems: outcome.problems });
+        this.emitView({ type: "failed", problems: outcome.problems });
         return;
       }
-      const { stages } = outcome.result;
+      const { stages } = outcome;
       this.hunks = new Map(outcome.input.hunks.map((h) => [h.id, h]));
-      this.state = buildReviewState(stages, outcome.input.hunks);
+      this.state = buildReviewState(stages, outcome.input.hunks, outcome.input.branch);
       await source.report({ ok: true, stages: stages.length });
       this.emitState();
     } catch (err) {
@@ -149,13 +149,16 @@ export class ReviewController {
   }
 
   private async validateFrom(source: PlanSource) {
-    const input = await this.deps.git.collect();
     const raw = await source.readPlan();
-    const validation = await validatePlan(raw, input, this.deps.scratchIndex);
-    const result = validation.stages
-      ? { ok: true as const, stages: validation.stages }
-      : { ok: false as const, problems: validation.problems };
-    return { input, result };
+    const base = planBase(raw);
+    const collected =
+      base === undefined
+        ? { ok: true as const, input: await this.deps.git.collect() }
+        : await this.deps.git.collectBranch(base);
+    if (!collected.ok) return { ok: false as const, problems: [{ field: "base", message: collected.reason }] };
+    const { input } = collected;
+    const { stages, problems } = await validatePlan(raw, input, this.deps.scratchIndex);
+    return stages ? { ok: true as const, input, stages } : { ok: false as const, problems };
   }
 
   /** Errors from an action leave the review as it was and tell the developer. */
@@ -177,7 +180,7 @@ export class ReviewController {
   }
 
   private requestDiscard(hunkId: string): void {
-    if (!this.state || !this.hunkFor(hunkId) || this.stale) return;
+    if (!this.state || this.state.branch || !this.hunkFor(hunkId) || this.stale) return;
     this.pendingDiscard = hunkId;
     this.post({ type: "confirmDiscard", hunkId });
   }
@@ -207,7 +210,7 @@ export class ReviewController {
   private async commit(stageId: string, message: string): Promise<void> {
     const state = this.state;
     const stage = state?.stages.find((s) => s.id === stageId);
-    if (!state || !stage || stage.committed || this.stale || message.trim() === "") return;
+    if (!state || state.branch || !stage || stage.committed || this.stale || message.trim() === "") return;
     if (await this.deps.git.hasStaged()) {
       throw new Error("other changes are already staged and would join this commit. Commit or unstage them first");
     }

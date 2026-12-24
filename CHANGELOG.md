@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- With nothing uncommitted on a branch other than `main` or `master`, "diff boss" shows the whole branch in reading order, with summaries and warnings and nothing to commit or discard.
+- A plan is rejected when nothing is unstaged and it names no `base`.
+
 ## 0.3.2
 
 - Summaries and warnings are each one sentence in a fixed form, such as "Adds discount codes to checkout." and "Checkout will fail if the code is empty." A plan with any other wording is rejected.

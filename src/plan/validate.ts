@@ -1,4 +1,4 @@
-import { HEADER_LIMIT, PlanSchema, STAGE_TYPES, UNPLANNED_HEADER } from "../contract/plan";
+import { HEADER_LIMIT, PlanSchema, STAGE_TYPES, UNPLANNED_HEADER, UNPLANNED_TITLE } from "../contract/plan";
 import type { Plan, ResolvedStage } from "../contract/plan";
 import type { Hunk, PlanningInput } from "../contract/hunk";
 import type { Problem } from "../contract/problem";
@@ -13,6 +13,12 @@ export interface ValidationResult {
 
 const HEADER_RE = new RegExp(`^(${STAGE_TYPES.join("|")})(\\([a-z0-9-]+\\))?: \\S`);
 
+/** The branch a plan asks to compare with; undefined for a plan of unstaged changes, or one that doesn't parse. */
+export function planBase(rawText: string): string | undefined {
+  const parsed = parseJson(rawText);
+  return "plan" in parsed ? parsed.plan.base : undefined;
+}
+
 export async function validatePlan(
   rawText: string,
   input: PlanningInput,
@@ -21,10 +27,18 @@ export async function validatePlan(
   const parsed = parseJson(rawText);
   if ("problem" in parsed) return { problems: [parsed.problem] };
 
-  const problems = [...checkHeaders(parsed.plan), ...checkSentences(parsed.plan)];
-  const resolved = resolve(parsed.plan, input.hunks);
+  if (input.hunks.length === 0) {
+    return { problems: [{ field: "changes", message: 'nothing is unstaged. To review a whole branch, add "base" with the branch it merges into' }] };
+  }
+
+  const isBranch = input.branch !== undefined;
+  const problems = [...(isBranch ? checkTitles(parsed.plan) : checkHeaders(parsed.plan)), ...checkSentences(parsed.plan)];
+  const resolved = resolve(parsed.plan, input.hunks, isBranch);
   problems.push(...resolved.problems);
   if (problems.length > 0) return { problems };
+
+  // Nothing is committed from a branch review, so its order only has to read well.
+  if (isBranch) return { stages: resolved.stages, problems: [] };
 
   const orderProblems = await checkOrder(resolved.stages, input.hunks, scratchIndex);
   if (orderProblems.length > 0) return { problems: orderProblems };
@@ -56,6 +70,19 @@ function checkHeaders(plan: Plan): Problem[] {
       problems.push({ field, message: `${JSON.stringify(stage.header)} isn't type(scope): description, types: ${STAGE_TYPES.join(", ")}` });
     } else if (stage.header.length > HEADER_LIMIT) {
       problems.push({ field, message: `${stage.header.length} characters, the limit is ${HEADER_LIMIT}` });
+    }
+  });
+  return problems;
+}
+
+function checkTitles(plan: Plan): Problem[] {
+  const problems: Problem[] = [];
+  plan.stages.forEach(({ header }, i) => {
+    const field = `stages[${i}].header`;
+    if (!/^[A-Z0-9]/.test(header)) {
+      problems.push({ field, message: `${JSON.stringify(header)} isn't a plain title. Start with a capital letter and leave out the commit type` });
+    } else if (header.length > HEADER_LIMIT) {
+      problems.push({ field, message: `${header.length} characters, the limit is ${HEADER_LIMIT}` });
     }
   });
   return problems;
@@ -94,7 +121,7 @@ const KEY_RE = /^(.*)#([1-9]\d*)$/;
  * another means hunk 2 goes to the second stage and the rest to the first. Hunks no key
  * claims go to a final unplanned stage.
  */
-function resolve(plan: Plan, hunks: readonly Hunk[]): { stages: ResolvedStage[]; problems: Problem[] } {
+function resolve(plan: Plan, hunks: readonly Hunk[], isBranch: boolean): { stages: ResolvedStage[]; problems: Problem[] } {
   const byFile = new Map<string, Hunk[]>();
   for (const h of hunks) byFile.set(h.file, [...(byFile.get(h.file) ?? []), h]);
 
@@ -109,7 +136,7 @@ function resolve(plan: Plan, hunks: readonly Hunk[]): { stages: ResolvedStage[];
       const file = m ? m[1]! : key;
       const list = byFile.get(file);
       if (!list) {
-        problems.push({ field, message: `${key}: no unstaged changes in that file` });
+        problems.push({ field, message: `${key}: ${isBranch ? "the branch doesn't change that file" : "no unstaged changes in that file"}` });
         continue;
       }
       if (!m) {
@@ -150,7 +177,7 @@ function resolve(plan: Plan, hunks: readonly Hunk[]): { stages: ResolvedStage[];
   if (problems.length > 0) return { stages: [], problems };
 
   const rest = hunks.filter((h) => !claimed.has(h.id)).map((h) => ({ id: h.id, summary: "" }));
-  if (rest.length > 0) stages.push({ header: UNPLANNED_HEADER, hunks: rest });
+  if (rest.length > 0) stages.push({ header: isBranch ? UNPLANNED_TITLE : UNPLANNED_HEADER, hunks: rest });
   return { stages: stages.filter((s) => s.hunks.length > 0), problems: [] };
 }
 

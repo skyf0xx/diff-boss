@@ -47,6 +47,20 @@ The plan:
 - Both have up to 14 words in the active voice, with no commas, dashes, colons, semicolons or brackets outside backticks and no joining words such as "so" or "because". Any other wording is a problem.
 - Hunks no key claims go to a final `chore: unplanned changes` stage.
 
+## Review a branch
+
+With nothing uncommitted on a branch other than `main` or `master`, "diff boss" opens the whole branch to read. The changes are the net result of all its commits since it left the branch it merges into, in the order that is easiest to follow, with the same summaries and warnings. There is nothing to commit or discard.
+
+The plan names the branch to compare with, and its headers are plain titles:
+
+```json
+{"base":"origin/main","stages":[
+  {"header":"Price history","files":{"src/prices.ts":"Loads 30 days of prices."}}
+]}
+```
+
+Changes no key claims go to a final "Other changes" stage.
+
 ## The review view
 
 - Each stage starts with its commit message, which you can edit. Below it, each change shows its summary beside an info icon, when there is one, then the code. The file name and line sit above the code; names in backticks show as code. A new or deleted file says so, and a deleted one has its name struck through.
@@ -58,4 +72,4 @@ The plan:
 - The files are listed on the left, each ticked once all its changes are committed. A file with several changes shows a dot for each. Click a file to go to its next change. When the review touches one file, its commits are listed instead. The list is hidden in a narrow panel.
 - If a file changes after the plan was made, actions are refused and the view shows **Files changed since this plan was made** with **Rerun review**, which rereads the plan.
 
-Only unstaged changes are reviewed.
+Staged changes are not reviewed.

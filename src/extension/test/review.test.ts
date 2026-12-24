@@ -291,6 +291,30 @@ suite("diff-boss extension", () => {
     assert.deepStrictEqual(await answered(dir), { ok: true, stages: 2 });
   });
 
+  test("a plan with a base reviews the branch read-only", async () => {
+    const dir = await newRepoInWorkspace();
+    git(dir, "branch", "-M", "main");
+    git(dir, "checkout", "-q", "-b", "feat/x");
+    git(dir, "commit", "-q", "-a", "-m", "wip");
+    writePlan(dir, {
+      base: "main",
+      stages: [
+        { header: "Second file", files: { "b.txt": "Changes one line in the second file." } },
+        { header: "First file", files: { "a.txt": "" } },
+      ],
+    });
+    const controller = await startReview(dir);
+    const state = lastReview();
+    assert.deepStrictEqual(state.branch, { name: "feat/x", base: "main" });
+    assert.deepStrictEqual(state.stages.map((s) => s.header), ["Second file", "First file"]);
+
+    await controller.handleMessage({ type: "commit", stageId: "s1", message: "m" });
+    await controller.handleMessage({ type: "requestDiscard", hunkId: state.stages[0]!.hunks[0]!.id });
+    await controller.handleMessage({ type: "confirmDiscard", hunkId: state.stages[0]!.hunks[0]!.id });
+    assert.strictEqual(git(dir, "rev-list", "--count", "HEAD").trim(), "2");
+    assert.strictEqual(git(dir, "status", "--porcelain").trim(), "");
+  });
+
   test("a second launch reuses the open panel", async () => {
     const dir = await newRepoInWorkspace();
     const first = await startReview(dir);

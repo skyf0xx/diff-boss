@@ -20,9 +20,11 @@ export const HEADER_LIMIT = 72;
  * What a planner writes. `files` maps `path` (every hunk of that file not claimed
  * elsewhere) or `path#n` (the file's n-th hunk, from 1) to a summary, which may be empty.
  * `src/plan/sentences.ts` holds the sentence forms a summary and a warning may take.
+ * `base` asks for a read-only review of the branch's commits since it left `base`; headers are then plain titles.
  * A summary line `Check 12: …` is a warning shown under line 12 of the new file, and `Check: …` one for the whole change.
  */
 export const PlanSchema = z.object({
+  base: z.string().regex(/^[^-\s]\S*$/).optional(),
   stages: z.array(
     z.object({
       header: z.string(),
@@ -46,3 +48,4 @@ export interface ResolvedStage {
 }
 
 export const UNPLANNED_HEADER = "chore: unplanned changes";
+export const UNPLANNED_TITLE = "Other changes";
