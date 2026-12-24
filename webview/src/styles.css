@@ -63,11 +63,7 @@ h1 { font-size: 1.4em; font-weight: 600; }
 .icon { flex: none; width: 1.2em; height: 1.2em; margin-top: 0.125em; }
 .icon-info { color: var(--vscode-notificationsInfoIcon-foreground, var(--vscode-editorInfo-foreground, #3794ff)); }
 .icon-warning { color: var(--vscode-editorWarning-foreground, #cca700); }
-.summary { min-width: 0; }
-.summary > * { margin: 0; }
-.summary > * + * { margin-top: 0.35rem; }
-.summary ul, .summary ol { padding-left: 1.25rem; }
-.summary li + li { margin-top: 0.25rem; }
+.summary { min-width: 0; margin: 0; }
 .diff {
   border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent)); border-radius: 4px; overflow: hidden;
   background: var(--vscode-textCodeBlock-background, transparent);
