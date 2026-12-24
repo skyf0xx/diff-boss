@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- Summaries and warnings are each one sentence in a fixed form, such as "Adds discount codes to checkout." and "Checkout will fail if the code is empty." A plan with any other wording is rejected.
+- Bullets and numbered steps in summaries are gone.
+
 ## 0.3.1
 
 - The extension offers to add its skill to Claude Code, and keeps the copy it added up to date. A copy you edited is left alone.
