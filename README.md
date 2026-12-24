@@ -88,6 +88,16 @@ pnpm package           # build and write diff-boss.vsix
 node scripts/check-vsix.mjs   # check the .vsix contents
 ```
 
+## Release
+
+Set the version in `package.json`, give it a heading in `CHANGELOG.md`, and merge to `main`. Then push a matching tag:
+
+```sh
+git tag v0.3.1 && git push origin v0.3.1
+```
+
+[The publish workflow](.github/workflows/publish.yml) tests, packages and publishes to the Marketplace through Trusted Publishing, so the repository holds no token.
+
 ## License
 
 MIT. See `LICENSE`. The info and warning icons are from [Codicons](https://github.com/microsoft/vscode-codicons), © Microsoft, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
