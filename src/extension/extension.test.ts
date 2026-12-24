@@ -113,8 +113,8 @@ const hunk = (id: string, file: string, at = "@@ -1 +1 @@"): Hunk => {
 
 const goodPlan = JSON.stringify({
   stages: [
-    { header: "feat(a): change a", files: { "a.ts": "A line changed." } },
-    { header: "fix(b): change b", files: { "b.ts": "A line changed." } },
+    { header: "feat(a): change a", files: { "a.ts": "Changes a line." } },
+    { header: "fix(b): change b", files: { "b.ts": "Changes a line." } },
   ],
 });
 
@@ -219,7 +219,7 @@ describe("ReviewController", () => {
     });
   });
 
-  const onePlan = JSON.stringify({ stages: [{ header: "feat: both", files: { "a.ts": "A.", "b.ts": "B." } }] });
+  const onePlan = JSON.stringify({ stages: [{ header: "feat: both", files: { "a.ts": "Changes a.", "b.ts": "Changes b." } }] });
 
   it("refuses a commit while other changes are staged", async () => {
     const { controller, git, host, posted } = setup();

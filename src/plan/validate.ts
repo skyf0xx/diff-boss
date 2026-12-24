@@ -4,6 +4,7 @@ import type { Hunk, PlanningInput } from "../contract/hunk";
 import type { Problem } from "../contract/problem";
 import type { ScratchIndex } from "../contract/ports";
 import { hunkForCheck, newLines, splitChecks } from "./checks";
+import { summaryFault, warningFault } from "./sentences";
 
 export interface ValidationResult {
   stages?: ResolvedStage[];
@@ -20,7 +21,7 @@ export async function validatePlan(
   const parsed = parseJson(rawText);
   if ("problem" in parsed) return { problems: [parsed.problem] };
 
-  const problems = checkHeaders(parsed.plan);
+  const problems = [...checkHeaders(parsed.plan), ...checkSentences(parsed.plan)];
   const resolved = resolve(parsed.plan, input.hunks);
   problems.push(...resolved.problems);
   if (problems.length > 0) return { problems };
@@ -55,6 +56,21 @@ function checkHeaders(plan: Plan): Problem[] {
       problems.push({ field, message: `${JSON.stringify(stage.header)} isn't type(scope): description, types: ${STAGE_TYPES.join(", ")}` });
     } else if (stage.header.length > HEADER_LIMIT) {
       problems.push({ field, message: `${stage.header.length} characters, the limit is ${HEADER_LIMIT}` });
+    }
+  });
+  return problems;
+}
+
+function checkSentences(plan: Plan): Problem[] {
+  const problems: Problem[] = [];
+  plan.stages.forEach((stage, i) => {
+    for (const [key, raw] of Object.entries(stage.files)) {
+      const { summary, checks } = splitChecks(raw);
+      const report = (text: string, fault: string | undefined) => {
+        if (fault) problems.push({ field: `stages[${i}].files`, message: `${key}: ${JSON.stringify(text)}: ${fault}` });
+      };
+      if (summary !== "") report(summary, summaryFault(summary));
+      for (const { text } of checks) report(text, warningFault(text));
     }
   });
   return problems;

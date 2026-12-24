@@ -19,6 +19,7 @@ export const HEADER_LIMIT = 72;
 /**
  * What a planner writes. `files` maps `path` (every hunk of that file not claimed
  * elsewhere) or `path#n` (the file's n-th hunk, from 1) to a summary, which may be empty.
+ * `src/plan/sentences.ts` holds the sentence forms a summary and a warning may take.
  * A summary line `Check 12: …` is a warning shown under line 12 of the new file, and `Check: …` one for the whole change.
  */
 export const PlanSchema = z.object({
