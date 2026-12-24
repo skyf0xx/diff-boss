@@ -19,6 +19,14 @@ The developer is deciding whether a change is right and can be committed. The vi
 - When every stage is committed, the view says **Nothing left to review.**
 - The stage being read has a left border in the VS Code gutter colours: added when it only adds lines, deleted when it only removes them, modified when it does both or renames. A new file counts as added and a deleted file as deleted; a deleted file also has its name struck through. No meaning rests on the colour alone: the code and the file label say the same. The stage being read is at full strength and the others are dimmed, with their buttons hidden until hover or focus. It follows the scroll position, from the first stage at the top of the page to the last at the bottom. Clicking or focusing a control moves it to that stage. A page too short to scroll dims nothing until a stage is clicked. When the highlight moves, the border slides to the new stage and changes colour on the way, while the stages and the file list fade. With reduced motion on, it changes at once. High-contrast themes show the border without dimming.
 
+## Branch review
+
+The developer is learning what a branch does. The view is the review view, with these differences:
+
+- The title is "Review" and the branch name, with the base it is compared with below.
+- Each stage starts with a plain title in place of the commit message. There is no **Commit** or **Discard**; **Open file ↗** stays.
+- The file list shows no ticks and no dots for progress. A one-file review lists the stage titles.
+
 ## Flow
 
 1. The agent session writes `plan.json` and opens the repository in VS Code.

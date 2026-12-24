@@ -1,7 +1,7 @@
 # How to use
 
 1. Install and restart your agent
-2. Say "diff boss" to your agent to review unstaged changes
+2. Say "diff boss" to your agent to review unstaged changes, or the whole branch when there are none
 
 ## Diff Boss view
 
@@ -11,6 +11,7 @@
 
 - **Review logical changes.** See related changes together, instead of walls of diffs.
 - **Commit as you review.** One click per commit.
+- **Understand a branch.** With nothing to commit, read the whole branch in an order that makes sense.
 - **Ready-to-use commit messages.** Pre-written for you.
 
 Works with Claude Code and other coding agents. No API key needed.
