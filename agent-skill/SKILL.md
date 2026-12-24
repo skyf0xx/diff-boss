@@ -19,7 +19,7 @@ Summary: you are telling a colleague what this change is, not reviewing it. They
 - Use `""` when the header already says it.
 - Never list what the diff shows: edited functions, old and new values, added checks, indentation, formatting, file mode.
 - Add a second sentence only for what the diff can't show: a hidden reason or an effect on other code.
-- If the change breaks something, add a line `Check 5: what goes wrong`, where 5 is the line in the new file to show it under. Read the number with `grep -n`. Use `Check:` with no number for a deleted file or the whole change. One line per fault, joined with `\n`. Only faults you are sure of.
+- If the change breaks something, add a line `Check 5: what goes wrong`, where 5 is the line in the new file to show it under. Read the number with `grep -n`. Use `Check:` with no number for a deleted file or the whole change. Write a full sentence with a capital letter. One line per fault, joined with `\n`. Only faults you are sure of.
 - The summary must make sense on its own. No verdicts ("looks wrong", "this is a bug", "more than a move"), and no "this" or "the second one" without a name.
 - Common words, present tense. No task, chat or praise. Backticks for code names; no other markdown.
 
