@@ -8,9 +8,11 @@ Plan the changes from what you already know, then run the script once. Don't sta
 Plan: `{"stages":[{"header":"type(scope): description","files":{"path":"summary"}}]}`
 
 - One stage per commit. Types: feat fix refactor perf test docs style build ci chore. Header ≤72 chars, lowercase, imperative; reuse the repo's scopes.
-- A `files` key is a repo-relative path (all its hunks not listed elsewhere) or `path#n` (its n-th hunk; `git diff -U0 <path> | grep ^@@` to count). Unlisted hunks land in a final `chore: unplanned changes` stage.
+- A `files` key is a repo-relative path (all its hunks not listed elsewhere) or `path#n` (its n-th hunk; count with `git diff -U3 <path> | grep ^@@`, never from memory). Unlisted hunks land in a final `chore: unplanned changes` stage.
 - Summary: what the code does differently. One short sentence fits most. `""` for none.
 - Order: prep (refactor, build, chore) → behaviour → tests → docs → style. Within a stage, definitions before uses; keep a change and its test together.
+
+A hunk can't be split: changes a few lines apart share one, so they share a stage. Only use `path#n` when the count is 2 or more.
 
 Summary structure, using only the parts the change needs:
 

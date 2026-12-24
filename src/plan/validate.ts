@@ -59,6 +59,8 @@ function checkHeaders(plan: Plan): Problem[] {
   return problems;
 }
 
+const oneHunk = (file: string) => `the file has 1 hunk, which can't be split. List ${file} once, in one stage`;
+
 const KEY_RE = /^(.*)#([1-9]\d*)$/;
 
 /**
@@ -85,12 +87,14 @@ function resolve(plan: Plan, hunks: readonly Hunk[]): { stages: ResolvedStage[];
         continue;
       }
       if (!m) {
-        if (wholeFiles.has(file)) problems.push({ field, message: `${key} is listed twice, use ${key}#n to split it` });
+        if (wholeFiles.has(file)) problems.push({ field, message: list.length === 1 ? `${key} is listed twice: ${oneHunk(file)}` : `${key} is listed twice, use ${key}#n to split it` });
         wholeFiles.add(file);
         continue;
       }
       const hunk = list[Number(m[2]) - 1];
-      if (!hunk) problems.push({ field, message: `${key}: the file has ${list.length} hunk${list.length === 1 ? "" : "s"}` });
+      if (!hunk) problems.push({ field, message: list.length === 1
+          ? `${key}: ${oneHunk(file)}`
+          : `${key}: the file has ${list.length} hunks` });
       else if (claimed.has(hunk.id)) problems.push({ field, message: `${key} is listed twice` });
       else claimed.add(hunk.id);
     }

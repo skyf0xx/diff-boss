@@ -84,6 +84,17 @@ describe("collect", () => {
     expect(hunks[0]!.patch).toContain(" line 1");
   });
 
+  it("counts hunks the way the session skill tells the agent to", async () => {
+    const skill = readFileSync(new URL("../../agent-skill/SKILL.md", import.meta.url), "utf8");
+    const command = /`(git diff [^`]*<path>[^`]*)`/.exec(skill)![1]!.replace("<path>", "a.txt");
+    write("a.txt", base);
+    commitAll();
+    write("a.txt", twoEdits.replace("line 5\n", "line 5 changed\n"));
+    const counted = execFileSync("sh", ["-c", command], { cwd: dir, encoding: "utf8" }).trim().split("\n");
+    expect(counted).toHaveLength(2);
+    expect((await git.collect()).hunks).toHaveLength(counted.length);
+  });
+
   it("reports an added file (intent-to-add) as added", async () => {
     write("keep.txt", "k\n");
     commitAll();

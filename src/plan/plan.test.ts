@@ -93,7 +93,15 @@ describe("validatePlan", () => {
       "✗ stages[0].files: z.ts: no unstaged changes in that file",
       "✗ stages[0].files: a.ts#4: the file has 3 hunks",
       "✗ stages[1].files: b.ts#1 is listed twice",
-      "✗ stages[1].files: c.ts is listed twice, use c.ts#n to split it",
+      "✗ stages[1].files: c.ts is listed twice: the file has 1 hunk, which can't be split. List c.ts once, in one stage",
+    ]);
+  });
+
+  it("says how to fix a split the file doesn't allow, and one it does", async () => {
+    const r = await run({ stages: [{ header: "feat: x", files: { "c.ts#2": "", "a.ts": "" } }, { header: "fix: y", files: { "a.ts": "" } }] });
+    expect(lines(r)).toEqual([
+      "✗ stages[0].files: c.ts#2: the file has 1 hunk, which can't be split. List c.ts once, in one stage",
+      "✗ stages[1].files: a.ts is listed twice, use a.ts#n to split it",
     ]);
   });
 
